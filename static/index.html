@@ -78,39 +78,63 @@
   }
   .cuerpo { overscroll-behavior: contain; }
 
-  /* Botón "cerca mío": en la computadora debajo del zoom; en el celular flota sobre la hoja. */
-  /* Controles flotantes (cerca mío, zoom, capa de lluvia): un mismo estilo. */
-  .cerca, .leaflet-bar, .leaflet-touch .leaflet-bar {
+  /* Pila de controles del mapa (zoom, capa de lluvia, cerca mío): arriba a la derecha en la
+     computadora; en el celular flota sobre la hoja, al alcance del pulgar. */
+  .pila {
+    position: fixed; z-index: 1000;
+    top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .grupo-control, .control {
     background: var(--panel);
     border: 1px solid var(--hairline); border-radius: 8px;
     box-shadow: var(--sombra-control);
-    background-clip: border-box;
   }
-  .leaflet-bar { overflow: hidden; }
-  .cerca, .leaflet-bar a, .leaflet-touch .leaflet-bar a {
-    width: 36px; height: 36px; line-height: 36px; padding: 0;
+  .grupo-control { display: flex; flex-direction: column; overflow: hidden; }
+  .control {
+    width: 36px; height: 36px; min-height: 0; padding: 0;
     display: grid; place-items: center;
-    color: var(--tinta-suave); background: var(--panel);
-    transition: color .15s var(--curva), background-color .15s var(--curva);
+    color: var(--tinta-suave); font-weight: 500;
   }
-  .leaflet-bar a, .leaflet-bar a:first-child, .leaflet-bar a:last-child { border-radius: 0; text-indent: 0; }
-  .leaflet-bar a { border-bottom: 1px solid var(--hairline); }
-  .leaflet-bar a:last-child { border-bottom: 0; }
-  .leaflet-bar a:hover, .leaflet-bar a:focus { color: var(--tinta); background: color-mix(in srgb, var(--tinta) 6%, var(--panel)); }
-  .leaflet-bar a.leaflet-disabled { color: color-mix(in srgb, var(--tinta-suave) 40%, transparent); background: var(--panel); }
-  .icono, .cerca svg, .leaflet-bar svg {
+  .grupo-control .control { border: 0; border-radius: 0; box-shadow: none; }
+  .grupo-control .control + .control { border-top: 1px solid var(--hairline); }
+  @media (hover: hover) { .control:hover { color: var(--tinta); border-color: var(--hairline); background: color-mix(in srgb, var(--tinta) 6%, var(--panel)); } }
+  .control:disabled { color: color-mix(in srgb, var(--tinta-suave) 40%, transparent); background: var(--panel); cursor: default; }
+  .control[aria-pressed="true"], .control.activo { color: var(--acento); }
+  .control[aria-pressed="true"] { background: color-mix(in srgb, var(--acento) 12%, var(--panel)); }
+  .control[aria-pressed="true"] svg { fill: color-mix(in srgb, currentColor 25%, transparent); }
+  .icono {
     width: 18px; height: 18px; flex: none;
     fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
   }
-  .cerca {
-    position: fixed; z-index: 1000;
-    top: calc(94px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
-  }
-  @media (hover: hover) { .cerca:hover { color: var(--tinta); border-color: var(--hairline); } }
-  .cerca.activo { color: var(--acento); }
-  .cerca[hidden] { display: none; }
-  .cerca[aria-busy="true"] svg { animation: girar 1s linear infinite; }
+  .cerca[hidden], .chip[hidden] { display: none; }
+  .cerca[aria-busy="true"] svg, .chip[aria-busy="true"] svg { animation: girar 1s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Mapa oscuro: las teselas se invierten y apagan. */
+  @media (prefers-color-scheme: dark) {
+    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.95) contrast(.85) saturate(.4); }
+  }
+  .leaflet-container .leaflet-control-attribution {
+    margin: 4px; padding: 0 4px; border-radius: 4px;
+    background: color-mix(in srgb, var(--panel) 80%, transparent); color: var(--tinta-suave);
+    font: 400 11px/16px "Barlow", system-ui, sans-serif;
+  }
+  .leaflet-container .leaflet-control-attribution a { color: inherit; }
+
+  /* Avisos pasajeros (errores, resultado de "Actualizar"): no pisan el estado. */
+  .aviso {
+    position: fixed; z-index: 1100; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+    width: max-content; max-width: min(420px, calc(100% - 32px));
+    padding: 8px 12px; border-radius: 8px;
+    background: var(--panel); color: var(--tinta); border: 1px solid var(--hairline);
+    box-shadow: var(--sombra-control); font-size: .88rem;
+    opacity: 0; transform: translate(-50%, 4px); pointer-events: none;
+    transition: opacity .2s var(--curva), transform .2s var(--curva);
+  }
+  .aviso.error { color: var(--aviso); }
+  .aviso.visible { opacity: 1; transform: translate(-50%, 0); }
   .yo { background: #1a73e8; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 1px 4px rgba(0,0,0,.4); }
   .cabecera { padding: 16px 16px 12px; border-bottom: 1px solid var(--linea); }
   h1 {
@@ -137,6 +161,44 @@
   }
   @media (hover: hover) { button:hover { border-color: var(--acento); } }
   :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .buscar-caja { position: relative; flex: 1; min-width: 0; display: flex; }
+  .buscar-caja input { padding-right: 32px; }
+  /* Atajo de teclado "/" para buscar (solo con teclado y mouse). */
+  .atajo {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none;
+    font: 500 .75rem/1 ui-monospace, Consolas, monospace; color: var(--tinta-suave);
+    border: 1px solid var(--linea); border-bottom-width: 2px; border-radius: 4px; padding: 2px 4px;
+  }
+  .buscar-caja input:focus ~ .atajo, .buscar-caja input:not(:placeholder-shown) ~ .atajo { display: none; }
+  @media (hover: none), (pointer: coarse) { .atajo { display: none; } }
+  #actualizar[aria-busy="true"]::before {
+    content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px;
+    border: 1.5px solid currentColor; border-right-color: transparent; border-radius: 50%;
+    animation: girar .8s linear infinite;
+  }
+  select {
+    font: inherit; color: var(--tinta); background: var(--panel);
+    border: 1px solid var(--linea); border-radius: 8px; padding: 4px 8px; min-height: 32px;
+  }
+
+  /* Barra de la lista: cerca mío, capa de lluvia y orden. */
+  .herramientas {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 8px 16px; border-bottom: 1px solid var(--linea);
+  }
+  .panel.con-detalle .herramientas { display: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 12px 4px 8px;
+    font-size: .85rem; font-weight: 500; color: var(--tinta-suave);
+  }
+  .chip .icono { width: 16px; height: 16px; }
+  .chip[aria-pressed="true"] {
+    color: var(--acento); border-color: color-mix(in srgb, var(--acento) 50%, transparent);
+    background: color-mix(in srgb, var(--acento) 10%, transparent);
+  }
+  .chip[aria-pressed="true"] svg { fill: color-mix(in srgb, currentColor 25%, transparent); }
+  .orden { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--tinta-suave); }
+  .lista-nota { flex-basis: 100%; margin: 0; font-size: .8rem; color: var(--tinta-suave); }
 
   .fuentes { padding: 8px 16px; border-bottom: 1px solid var(--linea); display: grid; gap: 0; }
   .fuente { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: .92rem; cursor: pointer; }
@@ -144,6 +206,14 @@
   .fuente-nota { margin: 0 0 4px 24px; font-size: .82rem; color: var(--aviso); }
   .fuente-nota.suave { color: var(--tinta-suave); }
   .fuentes { max-height: 34vh; overflow-y: auto; }
+  .fuente.grupo { margin-top: 8px; font-size: .82rem; font-weight: 500; color: var(--tinta-suave); }
+  .fuente.grupo span { font-weight: 400; }
+  .fuentes-acciones { display: flex; gap: 16px; }
+  .enlace-btn {
+    border: 0; border-radius: 4px; padding: 4px 0; min-height: 28px;
+    font-size: .82rem; font-weight: 500; color: var(--acento);
+  }
+  @media (hover: hover) { .enlace-btn:hover { text-decoration: underline; } }
   /* Firma: la forma del marcador indica la fuente (cuadrado SMN, redondeado, punteado privada). */
   .muestra {
     display: inline-block; flex: none; width: 16px; height: 10px; vertical-align: -1px;
@@ -162,10 +232,12 @@
   }
   @media (hover: hover) { .lista button:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); } }
   .lista button:active { background: color-mix(in srgb, var(--tinta) 10%, transparent); }
-  .lista .t { margin-left: auto; font-family: var(--numeros); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lista .t { margin-left: auto; min-width: 4.5em; text-align: right; font-family: var(--numeros); font-weight: 600; font-variant-numeric: tabular-nums; }
   .lista .nombre { min-width: 0; }
   .lista small { display: block; font-size: .78rem; font-weight: 400; color: var(--tinta-suave); }
   .vacio { padding: 16px; color: var(--tinta-suave); }
+  .lista-mas { margin: 0; padding: 12px 16px 16px; color: var(--tinta-suave); font-size: .9rem; }
+  .lista-mas button { padding: 4px 8px; }
   a { color: var(--acento); }
   .fuente a { display: grid; place-items: center; color: var(--tinta-suave); }
   .fuente a .icono { width: 16px; height: 16px; }
@@ -204,6 +276,7 @@
     background: var(--c, var(--linea));
   }
   .grande .cielo { font-size: 1.05rem; font-weight: 500; }
+  .grande .temp small { font-size: .4em; font-weight: 500; color: var(--tinta-suave); }
   .grande .sens { color: var(--tinta-suave); font-size: .88rem; }
   dl.datos { margin: 0; display: grid; grid-template-columns: 1fr auto; }
   dl.datos dt, dl.datos dd { padding: 8px 0; line-height: 20px; border-top: 1px solid var(--linea); margin: 0; }
@@ -211,18 +284,46 @@
   .lluvia { margin-top: 16px; }
   .lluvia h3 { margin: 0 0 4px; font-size: .92rem; font-weight: 600; color: var(--tinta); }
   .lluvia h3 span { font-weight: 400; color: var(--tinta-suave); }
+  .lluvia .nota { margin: 0 0 8px; font-size: .82rem; color: var(--tinta-suave); }
   .lluvia dl.datos { border-left: 2px solid var(--linea); padding-left: 12px; }
   dl.datos.otros { margin-top: 16px; }
+  .crudo-titulo { margin: 16px 0 4px; font-size: .82rem; color: var(--tinta-suave); }
   .crudo {
-    margin-top: 16px; padding: 12px; border-radius: 8px;
+    padding: 12px; border-radius: 8px;
     background: color-mix(in srgb, var(--tinta) 6%, transparent);
     font-family: ui-monospace, Consolas, monospace; font-size: .8rem;
     overflow-wrap: anywhere;
   }
 
-  .escala { padding: 12px 16px 16px; border-top: 1px solid var(--linea); font-size: .8rem; color: var(--tinta-suave); }
-  .escala .barra { height: 8px; border-radius: 4px; margin-bottom: 4px; }
-  .escala .marcas { display: flex; justify-content: space-between; font-family: var(--numeros); }
+  /* La escala es también el botón de "Cómo leer el mapa". */
+  .escala {
+    display: block; width: 100%; min-height: 0; text-align: left;
+    padding: 12px 16px 16px; border: 0; border-top: 1px solid var(--linea); border-radius: 0;
+    font-size: .8rem; font-weight: 400; color: var(--tinta-suave); background: var(--panel);
+  }
+  .escala-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .escala-ayuda { display: inline-flex; align-items: center; gap: 4px; color: var(--acento); font-weight: 500; }
+  .escala-ayuda .icono { width: 16px; height: 16px; }
+  @media (hover: hover) { .escala:hover .escala-ayuda span { text-decoration: underline; } }
+  .barra { height: 8px; border-radius: 4px; margin-bottom: 4px; }
+  .marcas { display: flex; justify-content: space-between; font-family: var(--numeros); font-variant-numeric: tabular-nums; }
+
+  .ayuda {
+    width: min(440px, calc(100% - 32px)); max-height: min(680px, calc(100dvh - 48px));
+    padding: 20px; border: 1px solid var(--hairline); border-radius: 14px;
+    background: var(--panel); color: var(--tinta); box-shadow: var(--sombra);
+    overflow-y: auto; overscroll-behavior: contain;
+  }
+  .ayuda::backdrop { background: rgba(14, 25, 32, .45); }
+  .ayuda h2 { font-family: var(--numeros); font-weight: 600; font-size: 1.3rem; line-height: 1.15; margin: 4px 48px 12px 0; }
+  .ayuda h3 { font-size: .92rem; font-weight: 600; margin: 16px 0 8px; }
+  .ayuda p, .ayuda li { margin: 0 0 8px; font-size: .9rem; color: var(--tinta-suave); }
+  .ayuda strong { color: var(--tinta); font-weight: 600; }
+  .ayuda ul { list-style: none; padding: 0; margin: 0; }
+  .ayuda li { display: flex; gap: 12px; align-items: baseline; }
+  .ayuda li > :first-child { flex: none; width: 36px; text-align: center; }
+  .ayuda .marcas { font-size: .8rem; color: var(--tinta-suave); margin-bottom: 12px; }
+  .ayuda .cerrar { position: absolute; top: 12px; right: 12px; box-shadow: none; }
 
   /* Marcadores: la temperatura es el marcador */
   .pin-caja { background: none; border: 0; }
@@ -233,7 +334,6 @@
     font-variant-numeric: tabular-nums;
     text-align: center; white-space: nowrap;
     color: #10202a;
-    background: var(--c);
     border: 1.5px solid rgba(255, 255, 255, .9);
     border-radius: 11px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
@@ -241,22 +341,19 @@
   }
   .pin.smn { border-radius: 4px; }
   .pin.red { font-size: 12px; line-height: 15px; min-width: 28px; padding: 1px 4px; border-width: 1px; }
-  .pin.privada { border-style: dashed; opacity: .9; }
-  .fuentes-titulo { margin: 8px 0 4px; font-size: .82rem; font-weight: 500; color: var(--tinta-suave); }
-  .pin.elegido { outline: 3px solid var(--tinta); outline-offset: 1px; z-index: 1; }
-  .pin.sin-dato { background: #b9c3c9; }
-  .pin.oscuro { color: #fff; }
-  /* En la computadora va debajo del botón "cerca mío". */
-  @media (min-width: 701px) { .leaflet-top .capa-lluvia { margin-top: 56px; } }
-  @media (min-width: 701px) and (pointer: coarse) { .leaflet-top .capa-lluvia { margin-top: 64px; } }
-  .capa-lluvia.activo a, .capa-lluvia.activo a:hover { color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, var(--panel)); }
-  .capa-lluvia.activo svg { fill: color-mix(in srgb, currentColor 25%, transparent); }
+  .pin.privada { border-style: dashed; }
+  /* Elegida: anillo oscuro fijo y halo blanco, se ve sobre cualquier fondo. */
+  .pin.elegido { box-shadow: 0 0 0 2px #10202a, 0 0 0 4px #fff, 0 2px 8px rgba(0, 0, 0, .45); z-index: 1; }
+  /* Sin dato: hueco, para no confundirlo con un 0. */
+  .pin.sin-dato { background: #fff; color: #4a5964; border-color: #7d8d97; }
+  .pin.ejemplo { position: relative; display: inline-block; transform: none; cursor: default; }
+  .pin.ejemplo::after { display: none; }
   /* Con el dedo, los marcadores se pueden tocar aunque sean chicos. */
   @media (pointer: coarse) {
     .pin::after { content: ""; position: absolute; inset: -9px -5px; }
-    .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
-    .cerca { width: 44px; height: 44px; top: calc(110px + env(safe-area-inset-top)); }
-    input[type="search"], button, .detalle .volver { min-height: 44px; }
+    .control { width: 44px; height: 44px; }
+    input[type="search"], select, button, .chip, .detalle .volver { min-height: 44px; }
+    .escala { min-height: 0; }
   }
 
   /* Celular acostado: el panel lateral se achica para dejar lugar al mapa. */
@@ -272,7 +369,7 @@
     .fuentes-caja > summary { padding: 12px 16px; }
     .fuentes { padding: 4px 16px 8px; }
     .lista button { padding: 8px 16px; }
-    .escala { display: none; }
+    .escala { padding: 8px 16px; }
   }
 
   /* Móvil: el panel es una hoja inferior con tres alturas (baja, media, alta). */
@@ -315,41 +412,68 @@
     .detalle { padding: 4px 16px 20px; }
     .detalle .volver { margin-bottom: 8px; }
     .grande .temp { font-size: 3.4rem; }
-    .escala { display: none; }
-    .leaflet-control-zoom { display: none; }
+    select { font-size: 16px; min-height: 44px; }
+    .chip { min-height: 44px; }
+    /* Leyenda compacta sobre la hoja baja (a la izquierda; los controles van a la derecha). */
+    .escala {
+      position: absolute; bottom: calc(100% + 12px); left: calc(12px + env(safe-area-inset-left));
+      width: min(200px, calc(100% - 96px)); padding: 8px 12px; min-height: 0;
+      border: 1px solid var(--hairline); border-radius: 8px; box-shadow: var(--sombra-control);
+      font-size: .72rem; transition: opacity .2s var(--curva);
+    }
+    .escala .barra { height: 6px; }
+    .escala-ayuda span { display: none; }
+    .panel:not([data-hoja="baja"]) .escala, .panel.con-detalle .escala { opacity: 0; pointer-events: none; }
+    .pila {
+      position: absolute; top: auto; bottom: calc(100% + 12px); right: calc(12px + env(safe-area-inset-right));
+      transition: opacity .2s var(--curva);
+    }
+    .pila .grupo-control { display: none; }  /* en el celular se acerca con los dedos */
+    .control { width: 44px; height: 44px; }
+    .panel[data-hoja="alta"] .pila { opacity: 0; pointer-events: none; }
+    .aviso { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
     /* Viendo una estación se esconde la búsqueda para que el detalle entre en la hoja. */
     .panel.con-detalle .cabecera, .panel.con-detalle .fuentes-caja { display: none; }
-    .cerca {
-      position: absolute; top: -56px; right: calc(10px + env(safe-area-inset-right));
-      width: 44px; height: 44px; min-height: 0;
-      transition: color .15s var(--curva), opacity .2s var(--curva);
-    }
-    .panel[data-hoja="alta"] .cerca { opacity: 0; pointer-events: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { scroll-behavior: auto !important; }
-    .panel, .cerca, .fuentes-caja > summary::before { transition: none !important; }
+    .panel, .pila, .escala, .aviso, .fuentes-caja > summary::before { transition: none !important; }
   }
 </style>
 </head>
 <body>
 <div id="mapa" role="application" aria-label="Mapa de estaciones"></div>
 <div id="zona-segura" aria-hidden="true"></div>
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
 
 <aside class="panel" id="panel" data-hoja="baja">
-  <button type="button" class="cerca" id="cerca" hidden aria-label="Estaciones cerca mío" title="Estaciones cerca mío">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>
-      <path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>
-    </svg>
-  </button>
+  <div class="pila">
+    <div class="grupo-control">
+      <button type="button" class="control" id="acercar" aria-label="Acercar" title="Acercar">
+        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button type="button" class="control" id="alejar" aria-label="Alejar" title="Alejar">
+        <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+    <button type="button" class="control" id="capa-lluvia" data-modo aria-pressed="false"
+            aria-label="Lluvia de hoy" title="Lluvia de hoy">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/></svg>
+    </button>
+    <button type="button" class="control cerca" id="cerca" hidden aria-label="Estaciones cerca mío" title="Estaciones cerca mío">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+    </button>
+  </div>
   <button type="button" class="asa" id="asa" aria-label="Agrandar o achicar el panel"><span></span></button>
   <div class="cabecera">
     <h1>Estaciones de Argentina</h1>
     <p class="estado" id="estado">Cargando datos…</p>
     <div class="acciones">
-      <input type="search" id="buscar" placeholder="Buscar estación o localidad" aria-label="Buscar estación"
-             enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false">
+      <div class="buscar-caja">
+        <input type="search" id="buscar" placeholder="Buscar estación o localidad" aria-label="Buscar estación"
+               aria-keyshortcuts="/" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false">
+        <kbd class="atajo" aria-hidden="true">/</kbd>
+      </div>
       <button type="button" id="actualizar">Actualizar</button>
     </div>
   </div>
@@ -357,12 +481,62 @@
     <summary>Fuentes <span class="resumen" id="fuentes-resumen"></span></summary>
     <div class="fuentes" id="fuentes"></div>
   </details>
-  <div class="cuerpo" id="cuerpo"></div>
-  <div class="escala" aria-hidden="true">
-    <div class="barra" id="barra"></div>
-    <div class="marcas" id="marcas"></div>
+  <div class="herramientas" id="herramientas">
+    <button type="button" class="chip" id="chip-cerca" hidden aria-pressed="false">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>Cerca mío
+    </button>
+    <button type="button" class="chip" id="chip-lluvia" data-modo aria-pressed="false">
+      <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/></svg>Lluvia
+    </button>
+    <label class="orden">Orden
+      <select id="orden">
+        <option value="distancia">Distancia</option>
+        <option value="temperatura">Temperatura</option>
+        <option value="lluvia">Lluvia</option>
+        <option value="nombre">Nombre</option>
+      </select>
+    </label>
+    <p class="lista-nota" id="lista-nota" aria-live="polite"></p>
   </div>
+  <div class="cuerpo" id="cuerpo"></div>
+  <button type="button" class="escala" id="escala" aria-haspopup="dialog">
+    <span class="escala-fila">
+      <span id="escala-titulo"></span>
+      <span class="escala-ayuda"><svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Cómo leer el mapa</span></span>
+    </span>
+    <span class="barra" id="barra" style="display: block"></span>
+    <span class="marcas" id="marcas"></span>
+  </button>
 </aside>
+
+<dialog class="ayuda" id="ayuda" aria-labelledby="ayuda-titulo">
+  <button type="button" class="control cerrar" id="ayuda-cerrar" aria-label="Cerrar" title="Cerrar">
+    <svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <h2 id="ayuda-titulo">Cómo leer el mapa</h2>
+  <p>Cada marcador es una estación y muestra su último dato: la temperatura en °C o, con la capa de lluvia, los milímetros que llovieron hoy.</p>
+  <h3>La forma dice de qué red es</h3>
+  <ul>
+    <li><span><span class="muestra smn"></span></span><span><strong>Cuadrado</strong>: Servicio Meteorológico Nacional (SMN)</span></li>
+    <li><span><span class="muestra"></span></span><span><strong>Redondeado</strong>: otras redes públicas, como aeropuertos, INTA, organismos de agua y redes provinciales</span></li>
+    <li><span><span class="muestra privada"></span></span><span><strong>Borde punteado</strong>: redes privadas y ciudadanas. Son estaciones de particulares y no están verificadas, pueden estar al sol o mal calibradas</span></li>
+  </ul>
+  <p>Las redes oficiales (SMN y aeropuertos) se dibujan más grandes y por encima de las demás.</p>
+  <h3>El color dice el valor</h3>
+  <span class="barra" id="ayuda-temp" style="display: block"></span>
+  <span class="marcas"><span>−10 °C</span><span>15 °C</span><span>40 °C</span></span>
+  <span class="barra" id="ayuda-lluvia" style="display: block"></span>
+  <span class="marcas"><span>0 mm</span><span>50 mm o más</span></span>
+  <ul>
+    <li><span><span class="pin ejemplo sin-dato">—</span></span><span><strong>Hueco</strong>: la estación no informa ese dato. Con la capa de lluvia solo aparecen las estaciones que informan lluvia</span></li>
+  </ul>
+  <h3>Hora del dato</h3>
+  <p>Si la última observación tiene más de 3 horas, el detalle de la estación la marca como desactualizada.</p>
+  <h3>Con poco zoom</h3>
+  <p>Se muestra una estación por zona, con prioridad para las oficiales. Acercá el mapa para ver todas.</p>
+  <h3>METAR y SYNOP</h3>
+  <p><strong>METAR</strong> es el reporte codificado que cada aeropuerto emite cada hora. <strong>SYNOP</strong> es el parte codificado que las estaciones del SMN envían cada 3 horas, de ahí sale parte de los datos de lluvia.</p>
+</dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
@@ -383,35 +557,57 @@ const fmtFecha = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, day: "numeri
 // Escala de temperatura (°C → color)
 const ESCALA = [[-10, [74, 92, 196]], [0, [96, 150, 220]], [10, [118, 200, 205]],
                 [18, [150, 212, 120]], [25, [242, 196, 78]], [32, [236, 122, 58]], [40, [190, 52, 60]]];
-function colorEscala(escala, t) {
+function rgbEscala(escala, t) {
   if (t == null) return null;
-  if (t <= escala[0][0]) return `rgb(${escala[0][1]})`;
+  if (t <= escala[0][0]) return escala[0][1];
   for (let i = 1; i < escala.length; i++) {
     const [t1, c1] = escala[i];
     if (t <= t1) {
       const [t0, c0] = escala[i - 1];
       const k = (t - t0) / (t1 - t0);
-      return `rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * k))})`;
+      return c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
     }
   }
-  return `rgb(${escala[escala.length - 1][1]})`;
+  return escala[escala.length - 1][1];
 }
-const colorTemp = t => colorEscala(ESCALA, t);
+const css = c => c && `rgb(${c})`;
+const colorTemp = t => css(rgbEscala(ESCALA, t));
 // Escala de lluvia (mm en el día → color)
 const ESCALA_LLUVIA = [[0, [226, 232, 236]], [1, [178, 216, 240]], [5, [110, 170, 230]],
                        [10, [56, 118, 210]], [25, [64, 62, 178]], [50, [150, 50, 170]]];
-const colorLluvia = v => colorEscala(ESCALA_LLUVIA, v);
-function dibujarEscala() {
-  const lluvia = estado.modo === "lluvia";
+const colorLluvia = v => css(rgbEscala(ESCALA_LLUVIA, v));
+// Texto del marcador: oscuro o blanco, el que más contraste tenga con el color de fondo.
+function luminancia(c) {
+  const [r, g, b] = c.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  return .2126 * r + .7152 * g + .0722 * b;
+}
+const TINTA_PIN = "#10202a", L_TINTA_PIN = luminancia([16, 32, 42]);
+const contraste = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+// Fondo y texto del marcador con al menos 4.5:1. En la franja media de la escala, donde ni
+// el texto oscuro ni el blanco llegan, el fondo se oscurece apenas hasta que el blanco alcance.
+function colorPin(c) {
+  const l = luminancia(c);
+  if (contraste(l, L_TINTA_PIN) >= 4.5) return { fondo: c, texto: TINTA_PIN };
+  let f = c;
+  for (let k = 1; contraste(luminancia(f), 1) < 4.5 && k < 20; k++) f = c.map(v => Math.round(v * (1 - k * .03)));
+  return { fondo: f, texto: "#fff" };
+}
+function gradiente(lluvia) {
   const escala = lluvia ? ESCALA_LLUVIA : ESCALA;
-  const color = lluvia ? colorLluvia : colorTemp;
   // La de lluvia no es lineal: sus marcas van equiespaciadas.
   const pos = (t, i) => lluvia ? (i / (escala.length - 1)) * 100 : ((t + 10) / 50) * 100;
-  document.getElementById("barra").style.background =
-    `linear-gradient(to right, ${escala.map(([t], i) => `${color(t)} ${pos(t, i)}%`).join(", ")})`;
+  return `linear-gradient(to right, ${escala.map(([t, c], i) => `rgb(${c}) ${pos(t, i)}%`).join(", ")})`;
+}
+function dibujarEscala() {
+  const lluvia = estado.modo === "lluvia";
+  document.getElementById("barra").style.background = gradiente(lluvia);
   document.getElementById("marcas").replaceChildren(...(lluvia
-    ? escala.map(([t]) => el("span", {}, `${t}${t === 50 ? "+ mm" : ""}`))
+    ? ESCALA_LLUVIA.map(([t]) => el("span", {}, `${t}${t === 50 ? "+" : ""}`))
     : [-10, 0, 10, 20, 30, 40].map(t => el("span", {}, `${t < 0 ? "−" + -t : t}°`))));
+  document.getElementById("escala-titulo").textContent = lluvia ? "Lluvia de hoy, en mm" : "Temperatura, en °C";
+  document.getElementById("escala").setAttribute("aria-label", (lluvia
+    ? "Escala de lluvia de hoy: de 0 mm en gris a 50 mm o más en violeta"
+    : "Escala de temperatura: de −10 °C en azul a 40 °C en rojo") + ". Cómo leer el mapa");
 }
 
 const RUMBOS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
@@ -441,15 +637,23 @@ function el(etiqueta, props = {}, ...hijos) {
 // --- Mapa ---
 const movil = matchMedia("(max-width: 700px)");
 const panel = document.getElementById("panel");
-const mapa = L.map("mapa", { zoomControl: false, minZoom: 3, worldCopyJump: true, attributionControl: false });
-L.control.attribution({ position: movil.matches ? "topright" : "bottomright" }).addTo(mapa);
+const mapa = L.map("mapa", { zoomControl: false, minZoom: 3, maxZoom: 18, worldCopyJump: true, attributionControl: false });
+// En el celular la atribución va arriba a la izquierda: abajo la tapa la hoja y a la derecha están los controles.
+L.control.attribution({ position: movil.matches ? "topleft" : "bottomright" }).addTo(mapa);
 mapa.fitBounds([[-55.2, -73.6], [-21.7, -53.6]], movil.matches
   ? { paddingTopLeft: [0, 20], paddingBottomRight: [0, panel.getBoundingClientRect().height + 20] }
   : { paddingTopLeft: [panel.getBoundingClientRect().right + 10, 0] });
-// Iconos de línea (mismo tamaño y trazo en todos los controles).
 const ICONO = d => `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-L.control.zoom({ position: "topright", zoomInText: ICONO('<path d="M12 5v14M5 12h14"/>'),
-                 zoomOutText: ICONO('<path d="M5 12h14"/>') }).addTo(mapa);
+// Zoom propio, en la misma pila que los demás controles.
+const acercar = document.getElementById("acercar"), alejar = document.getElementById("alejar");
+acercar.addEventListener("click", () => mapa.zoomIn());
+alejar.addEventListener("click", () => mapa.zoomOut());
+function marcarZoom() {
+  acercar.disabled = mapa.getZoom() >= mapa.getMaxZoom();
+  alejar.disabled = mapa.getZoom() <= mapa.getMinZoom();
+}
+mapa.on("zoomend", marcarZoom);
+marcarZoom();
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 18,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -465,7 +669,9 @@ const marcadores = new Map(); // id -> { marcador, html, z }
 
 const estado = { datos: null, etag: null, ocultas: new Set(), filtro: "", elegida: null,
                  porId: new Map(), prioridad: new Map(), tipo: new Map(), fuentes: new Map(),
-                 enVista: null, listaCompleta: false, ubicacion: null,
+                 enVista: null, listaCompleta: false, ubicacion: null, cerca: false,
+                 orden: ["distancia", "temperatura", "lluvia", "nombre"].includes(localStorage.getItem("orden-lista"))
+                   ? localStorage.getItem("orden-lista") : "distancia",
                  modo: localStorage.getItem("modo-mapa") === "lluvia" ? "lluvia" : "temp" };
 dibujarEscala();
 
@@ -475,35 +681,48 @@ function lluviaHoy(e) {
   return fmtDia.format(new Date(e.hora_utc)) === fmtDia.format(new Date()) ? e.precip_hoy_mm : null;
 }
 
-// Botón del mapa para colorear los marcadores por temperatura o por lluvia de hoy.
-const BotonLluvia = L.Control.extend({
-  onAdd() {
-    const caja = L.DomUtil.create("div", "leaflet-bar capa-lluvia");
-    const boton = L.DomUtil.create("a", "", caja);
-    boton.href = "#";
-    boton.setAttribute("role", "button");
-    boton.innerHTML = ICONO('<path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/>');
-    const marcar = () => {
-      const activo = estado.modo === "lluvia";
-      caja.classList.toggle("activo", activo);
-      boton.title = activo ? "Volver a ver la temperatura" : "Ver la lluvia de hoy";
-      boton.setAttribute("aria-label", boton.title);
-      boton.setAttribute("aria-pressed", String(activo));
-    };
-    L.DomEvent.disableClickPropagation(caja);
-    L.DomEvent.on(boton, "click", ev => {
-      L.DomEvent.preventDefault(ev);
-      estado.modo = estado.modo === "lluvia" ? "temp" : "lluvia";
-      localStorage.setItem("modo-mapa", estado.modo);
-      marcar();
-      dibujarEscala();
-      dibujarMapa();
-    });
-    marcar();
-    return caja;
-  },
-});
-new BotonLluvia({ position: "topright" }).addTo(mapa);
+// Temperatura o lluvia de hoy: lo cambian el botón del mapa y el chip de la lista.
+function marcarModo() {
+  const activo = estado.modo === "lluvia";
+  for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(activo));
+  const capaLluvia = document.getElementById("capa-lluvia");
+  capaLluvia.title = activo ? "Volver a la temperatura" : "Lluvia de hoy";
+  capaLluvia.setAttribute("aria-label", capaLluvia.title);
+}
+function cambiarModo() {
+  estado.modo = estado.modo === "lluvia" ? "temp" : "lluvia";
+  localStorage.setItem("modo-mapa", estado.modo);
+  marcarModo();
+  dibujarEscala();
+  if (estado.datos) redibujar();
+}
+for (const b of document.querySelectorAll("[data-modo]")) b.addEventListener("click", cambiarModo);
+marcarModo();
+
+// Ayuda: "Cómo leer el mapa"
+(() => {
+  const ayuda = document.getElementById("ayuda");
+  document.getElementById("ayuda-temp").style.background = gradiente(false);
+  document.getElementById("ayuda-lluvia").style.background = gradiente(true);
+  document.getElementById("escala").addEventListener("click", () => ayuda.showModal());
+  document.getElementById("ayuda-cerrar").addEventListener("click", () => ayuda.close());
+  // Un toque fuera del cuadro lo cierra.
+  ayuda.addEventListener("click", ev => {
+    if (ev.target !== ayuda) return;
+    const r = ayuda.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) ayuda.close();
+  });
+})();
+
+// Aviso pasajero (errores de ubicación o de carga, "sin datos nuevos"): no pisa el estado.
+let esperaAviso;
+function avisar(texto, tipo = "") {
+  const nodo = document.getElementById("aviso");
+  nodo.textContent = texto;
+  nodo.className = `aviso visible ${tipo}`;
+  clearTimeout(esperaAviso);
+  esperaAviso = setTimeout(() => nodo.classList.remove("visible"), 6000);
+}
 
 // --- Hoja inferior (móvil) ---
 const HOJAS = ["baja", "media", "alta"];
@@ -615,7 +834,11 @@ function prepararDatos(d) {
   estado.prioridad = new Map(d.fuentes.map((f, i) => [f.id, i]));
   estado.tipo = new Map(d.fuentes.map(f => [f.id, f.tipo]));
   estado.fuentes = new Map(d.fuentes.map(f => [f.id, f]));
-  for (const e of d.estaciones) e._nombre = normalizar(e.nombre);
+  for (const e of d.estaciones) {
+    e._nombre = normalizar(e.nombre);
+    // Para ordenar por nombre se ignoran comillas y signos del principio.
+    e._clave = e._nombre.replace(/^[^\p{L}\p{N}]+/u, "");
+  }
 }
 
 function visibles() {
@@ -641,17 +864,25 @@ function forma(fuente) {
 }
 const muestra = fuente => el("span", { class: `muestra ${forma(fuente)}`, "aria-hidden": "true" });
 
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// Nombre accesible del marcador: estación, valor y fuente.
+function descripcion(e) {
+  const valor = estado.modo === "lluvia"
+    ? (lluviaHoy(e) == null ? "sin dato de lluvia de hoy" : `${fmt.format(lluviaHoy(e))} mm hoy`)
+    : (e.temp_c == null ? "sin dato de temperatura" : `${fmt.format(e.temp_c)} °C`);
+  return `${e.nombre}, ${valor}, ${nombreFuente(e.fuente)}`;
+}
 function htmlPin(e) {
-  const clases = ["pin", forma(e.fuente), OFICIALES.has(e.fuente) ? "" : "red", estado.elegida === e.id ? "elegido" : ""];
-  if (estado.modo === "lluvia") {
-    const v = lluviaHoy(e);
-    clases.push(v >= 10 ? "oscuro" : "", v == null ? "sin-dato" : "");
-    return `<span class="${clases.filter(Boolean).join(" ")}" style="--c:${colorLluvia(v) || "#b9c3c9"}">${v == null ? "—" : fmt.format(v)}</span>`;
-  }
-  const t = e.temp_c == null ? "—" : `${Math.round(e.temp_c)}°`;
-  clases.push(e.temp_c == null ? "sin-dato" : "");
-  const color = colorTemp(e.temp_c) || "#b9c3c9";
-  return `<span class="${clases.filter(Boolean).join(" ")}" style="--c:${color}">${t}</span>`;
+  const lluvia = estado.modo === "lluvia";
+  const v = lluvia ? lluviaHoy(e) : e.temp_c;
+  const rgb = rgbEscala(lluvia ? ESCALA_LLUVIA : ESCALA, v);
+  const clases = ["pin", forma(e.fuente), OFICIALES.has(e.fuente) ? "" : "red",
+                  estado.elegida === e.id ? "elegido" : "", rgb ? "" : "sin-dato"];
+  const texto = v == null ? "—" : lluvia ? fmt.format(v) : `${Math.round(v)}°`;
+  const pin = rgb && colorPin(rgb);
+  const estilo = pin ? ` style="background:${css(pin.fondo)};color:${pin.texto}"` : "";
+  return `<span class="${clases.filter(Boolean).join(" ")}"${estilo}><span aria-hidden="true">${texto}</span>` +
+         `<span class="vh">${esc(descripcion(e))}</span></span>`;
 }
 
 function icono(html) {
@@ -691,13 +922,13 @@ function dibujarMapa() {
     const z = estado.elegida === e.id ? 2000 : (OFICIALES.has(e.fuente) ? 500 : 0);
     const m = marcadores.get(e.id);
     if (!m) {
-      const marcador = L.marker([e.lat, e.lon], { icon: icono(html), title: `${e.nombre} · ${nombreFuente(e.fuente)}`,
+      const marcador = L.marker([e.lat, e.lon], { icon: icono(html), title: descripcion(e),
                                                  keyboard: true, riseOnHover: true, zIndexOffset: z })
         .on("click", () => elegir(e.id, false))
         .addTo(capa);
       marcadores.set(e.id, { marcador, html, z });
     } else {
-      if (m.html !== html) { m.marcador.setIcon(icono(html)); m.html = html; }
+      if (m.html !== html) { m.marcador.options.title = descripcion(e); m.marcador.setIcon(icono(html)); m.html = html; }
       if (m.z !== z) { m.marcador.setZIndexOffset(z); m.z = z; }
     }
   }
@@ -705,6 +936,25 @@ function dibujarMapa() {
   dibujarEstado();
 }
 mapa.on("moveend", dibujarMapa);
+// La lista sigue al mapa: muestra lo que está a la vista (salvo búsqueda, detalle o "cerca mío").
+let esperaLista;
+mapa.on("moveend", () => {
+  clearTimeout(esperaLista);
+  esperaLista = setTimeout(() => {
+    if (estado.datos && !estado.elegida && !estado.filtro && !estado.cerca) dibujarLista();
+  }, 150);
+});
+
+// Parte del mapa que no tapa el panel: a la izquierda en la computadora, abajo en el celular.
+function areaVisible() {
+  const tam = mapa.getSize();
+  let x0 = 0, y1 = tam.y;
+  if (movil.matches) y1 = Math.max(80, tam.y - altoHoja());
+  else x0 = Math.min(tam.x - 80, Math.max(0, panel.getBoundingClientRect().right));
+  const a = mapa.containerPointToLatLng([x0, 0]), b = mapa.containerPointToLatLng([tam.x, y1]);
+  const limites = L.latLngBounds(a, b);
+  return { limites, centro: limites.getCenter() };
+}
 
 // --- Panel ---
 function dibujarEstado() {
@@ -722,39 +972,61 @@ function dibujarEstado() {
   nodo.textContent = partes.join(" · ");
 }
 
+const NOTAS_FUENTE = {
+  metar: "Reporte codificado que los aeropuertos emiten cada hora",
+  synop: "Parte codificado del SMN cada 3 horas, aporta datos de lluvia",
+};
 function dibujarFuentes() {
   const caja = document.getElementById("fuentes");
-  caja.replaceChildren();
-  let titulo = null;
-  for (const f of estado.datos.fuentes) {
-    const grupo = f.tipo === "privada" ? "Redes privadas y ciudadanas" : "Redes públicas";
-    if (grupo !== titulo) caja.append(el("p", { class: "fuentes-titulo" }, titulo = grupo));
-    const casilla = el("input", { type: "checkbox", onchange: ev => {
-      ev.target.checked ? estado.ocultas.delete(f.id) : estado.ocultas.add(f.id);
-      redibujar();
-    }});
-    casilla.checked = !estado.ocultas.has(f.id);
-    const sitio = enlaceSeguro(f.sitio);
-    const ir = sitio ? enlaceExterno(sitio) : null;
-    if (ir) {
-      ir.innerHTML = ICONO('<path d="M7 17 17 7M8 7h9v9"/>');
-      ir.setAttribute("aria-label", `Sitio de ${f.nombre}`);
-      ir.title = ir.getAttribute("aria-label");
+  // Las fuentes sin estaciones no se listan (salvo que estén cargando o hayan fallado).
+  const fuentes = estado.datos.fuentes.filter(f => f.mostradas > 0 || f.cargando || !f.ok);
+  const mostrarTodas = (ids, ver) => {
+    for (const id of ids) ver ? estado.ocultas.delete(id) : estado.ocultas.add(id);
+    redibujar();
+  };
+  caja.replaceChildren(el("div", { class: "fuentes-acciones" },
+    el("button", { type: "button", class: "enlace-btn", onclick: () => mostrarTodas(fuentes.map(f => f.id), true) }, "Mostrar todas"),
+    el("button", { type: "button", class: "enlace-btn", onclick: () => mostrarTodas(fuentes.map(f => f.id), false) }, "Ocultar todas")));
+  for (const privada of [false, true]) {
+    const grupo = fuentes.filter(f => (f.tipo === "privada") === privada);
+    if (!grupo.length) continue;
+    const ids = grupo.map(f => f.id);
+    const vistas = ids.filter(id => !estado.ocultas.has(id)).length;
+    const casillaGrupo = el("input", { type: "checkbox", onchange: ev => mostrarTodas(ids, ev.target.checked) });
+    casillaGrupo.checked = vistas === ids.length;
+    casillaGrupo.indeterminate = vistas > 0 && vistas < ids.length;
+    caja.append(el("label", { class: "fuente grupo" }, casillaGrupo,
+      privada ? "Redes privadas y ciudadanas" : "Redes públicas",
+      privada ? el("span", { class: "suave" }, " · sin verificar") : null));
+    for (const f of grupo) {
+      const casilla = el("input", { type: "checkbox", onchange: ev => {
+        ev.target.checked ? estado.ocultas.delete(f.id) : estado.ocultas.add(f.id);
+        redibujar();
+      }});
+      casilla.checked = !estado.ocultas.has(f.id);
+      const sitio = enlaceSeguro(f.sitio);
+      const ir = sitio ? enlaceExterno(sitio) : null;
+      if (ir) {
+        ir.innerHTML = ICONO('<path d="M7 17 17 7M8 7h9v9"/>');
+        ir.setAttribute("aria-label", `Sitio de ${f.nombre}`);
+        ir.title = ir.getAttribute("aria-label");
+      }
+      caja.append(el("label", { class: "fuente" }, casilla, muestra(f.id), f.nombre, ir,
+        el("span", { class: "cuenta" }, String(f.mostradas))));
+      if (f.cargando && !f.recibidas && f.ok) caja.append(el("p", { class: "fuente-nota suave" }, "Cargando…"));
+      else if (!f.ok) caja.append(el("p", { class: "fuente-nota" }, "No respondió en la última consulta"));
+      else if (f.sin_ubicar.length && CON_SERVIDOR) caja.append(el("p", { class: "fuente-nota" },
+        `${f.sin_ubicar.length} sin ubicar en el mapa (ver la consola del servidor)`));
+      if (NOTAS_FUENTE[f.id]) caja.append(el("p", { class: "fuente-nota suave" }, NOTAS_FUENTE[f.id]));
     }
-    caja.append(el("label", { class: "fuente" }, casilla, muestra(f.id), f.nombre, ir,
-      el("span", { class: "cuenta" }, String(f.mostradas))));
-    if (f.cargando && !f.recibidas && f.ok) caja.append(el("p", { class: "fuente-nota suave" }, "Cargando…"));
-    else if (!f.ok) caja.append(el("p", { class: "fuente-nota" }, `No respondió: ${f.error}`));
-    else if (f.sin_ubicar.length) caja.append(el("p", { class: "fuente-nota" },
-      `${f.sin_ubicar.length} sin ubicar en el mapa (ver la consola del servidor)`));
   }
-  const ocultas = estado.ocultas.size;
+  const ocultas = fuentes.filter(f => estado.ocultas.has(f.id)).length;
   document.getElementById("fuentes-resumen").textContent =
-    `(${estado.datos.fuentes.length}${ocultas ? `, ${ocultas} ocultas` : ""})`;
+    `(${fuentes.length}${ocultas ? `, ${ocultas} ocultas` : ""})`;
 }
 
-function distanciaKm(e) {
-  const [lat, lon] = estado.ubicacion, rad = Math.PI / 180;
+function distanciaKm(e, [lat, lon]) {
+  const rad = Math.PI / 180;
   const a = Math.sin((e.lat - lat) * rad / 2) ** 2 +
             Math.cos(lat * rad) * Math.cos(e.lat * rad) * Math.sin((e.lon - lon) * rad / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(a));
@@ -763,6 +1035,7 @@ function distanciaKm(e) {
 // En la computadora, al abrir una estación se pliegan las fuentes para que el detalle
 // quede a la vista; al volver a la lista se restaura como estaba.
 let fuentesAntes = null;
+const CERCANAS = 100;
 
 function dibujarLista() {
   const cuerpo = document.getElementById("cuerpo");
@@ -771,30 +1044,64 @@ function dibujarLista() {
     fuentesAntes = null;
   }
   panel.classList.remove("con-detalle");
-  // Con la ubicación del usuario, la lista va de la más cercana a la más lejana.
-  const cerca = estado.ubicacion && !estado.filtro;
-  const lista = visibles();
+  const lluvia = estado.modo === "lluvia";
+  const cerca = estado.cerca && estado.ubicacion && !estado.filtro;
+  // Sin búsqueda, la lista muestra lo que está a la vista en el mapa (o lo más cercano a vos).
+  let lista = visibles();
+  // Con la capa de lluvia, igual que en el mapa, solo las que informan lluvia de hoy.
+  if (lluvia && !estado.filtro) lista = lista.filter(e => lluviaHoy(e) != null);
+  let origen = estado.ubicacion;
   if (cerca) {
-    for (const e of lista) e._km = distanciaKm(e);
-    lista.sort((a, b) => a._km - b._km);
+    for (const e of lista) e._km = distanciaKm(e, origen);
+    lista = lista.sort((a, b) => a._km - b._km).slice(0, CERCANAS);
   } else {
-    lista.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    const area = areaVisible();
+    origen = [area.centro.lat, area.centro.lng];
+    if (!estado.filtro) lista = lista.filter(e => area.limites.contains([e.lat, e.lon]));
+    for (const e of lista) e._km = distanciaKm(e, origen);
   }
+  const ultimos = (f, desc) => (a, b) => {
+    const x = f(a), y = f(b);
+    if (x == null || y == null) return (x == null) - (y == null);
+    return desc ? y - x : x - y;
+  };
+  const orden = {
+    distancia: (a, b) => a._km - b._km,
+    temperatura: ultimos(e => e.temp_c, true),
+    lluvia: ultimos(lluviaHoy, true),
+    nombre: (a, b) => a._clave.localeCompare(b._clave, "es"),
+  }[estado.orden];
+  lista.sort((a, b) => orden(a, b) || a._km - b._km);
+
+  const nota = document.getElementById("lista-nota");
+  const cuantas = `${lista.length} ${lista.length === 1 ? "estación" : "estaciones"}`;
+  const criterio = {
+    distancia: cerca ? "de la más cercana a vos" : estado.filtro ? "por distancia al centro del mapa" : "de la más cercana al centro",
+    temperatura: "de la más cálida", lluvia: "de la más lluviosa", nombre: "por nombre",
+  }[estado.orden];
+  nota.textContent = `${cuantas} ${cerca ? "cerca tuyo" : estado.filtro ? "encontradas" : "en el mapa"}, ${criterio}`;
+
   if (!lista.length) {
     cuerpo.replaceChildren(el("p", { class: "vacio" },
-      estado.filtro ? "Ninguna estación coincide con la búsqueda" : "No hay estaciones para mostrar con las fuentes elegidas"));
+      estado.filtro ? "Ninguna estación coincide con la búsqueda"
+        : visibles().length ? "No hay estaciones en esta parte del mapa, alejá el mapa para ver más"
+        : "No hay estaciones para mostrar con las fuentes elegidas"));
     return;
   }
   // Armar miles de botones de una vez traba el panel: se muestran de a poco.
   const mostrar = estado.listaCompleta ? lista : lista.slice(0, LISTA_INICIAL);
   const km = e => e._km < 10 ? fmt.format(e._km) : Math.round(e._km);
-  cuerpo.replaceChildren(cerca ? el("p", { class: "fuentes-titulo", style: "margin: 12px 16px 0" }, "Más cercanas a vos") : "",
+  const valor = e => {
+    if (lluvia) { const v = lluviaHoy(e); return v == null ? "—" : `${fmt.format(v)} mm`; }
+    return e.temp_c == null ? "—" : `${fmt.format(e.temp_c)}°`;
+  };
+  cuerpo.replaceChildren(
     el("ul", { class: "lista" }, ...mostrar.map(e =>
     el("li", {}, el("button", { type: "button", onclick: () => elegir(e.id, true) },
       el("span", { class: "nombre" }, e.nombre,
-        el("small", {}, nombreFuente(e.fuente) + (cerca ? ` · a ${km(e)} km` : ""))),
-      el("span", { class: "t" }, e.temp_c == null ? "—" : `${fmt.format(e.temp_c)}°`)))
-  )), mostrar.length < lista.length ? el("p", { class: "vacio" },
+        el("small", {}, nombreFuente(e.fuente) + (estado.orden === "distancia" || cerca ? ` · a ${km(e)} km` : ""))),
+      el("span", { class: "t" }, valor(e))))
+  )), mostrar.length < lista.length ? el("p", { class: "lista-mas" },
     `Se muestran ${mostrar.length} de ${lista.length}. Usá la búsqueda o `,
     el("button", { type: "button", onclick: () => { estado.listaCompleta = true; dibujarLista(); } }, "ver todas")) : null);
 }
@@ -843,6 +1150,7 @@ function bloqueLluvia(e) {
   const otra = e.precip_fuente ? nombreFuente(e.precip_fuente) : null;
   return el("section", { class: "lluvia" },
     el("h3", {}, "Lluvia", otra ? el("span", {}, ` · según ${otra}`) : null),
+    e.precip_fuente === "synop" ? el("p", { class: "nota" }, "Dato del parte SYNOP del SMN, que informa la lluvia cada 3 horas") : null,
     el("dl", { class: "datos" }, ...filas));
 }
 
@@ -860,20 +1168,44 @@ function dibujarDetalle(e) {
   const nombre = fuente ? fuente.nombre : e.fuente;
   const enlace = enlaceSeguro(e.enlace) || enlaceSeguro(fuente && fuente.sitio);
   const obs = relativo(e.hora_utc);
-  const temp = e.temp_c == null ? "—" : `${fmt.format(e.temp_c)}°`;
+  const lluvia = estado.modo === "lluvia";
   const volver = el("button", { type: "button", class: "volver", onclick: () => elegir(null) });
   volver.innerHTML = ICONO('<path d="M19 12H5M11 18l-6-6 6-6"/>') + "Volver a la lista";
+  let grande;
+  if (lluvia) {
+    // Con la capa de lluvia, el detalle empieza por los mm de hoy.
+    const hoy = lluviaHoy(e);
+    const extra = [e.precip_24h_mm != null ? `24 h: ${mm(e.precip_24h_mm)}` : null,
+                   e.precip_7d_mm != null ? `7 días: ${mm(e.precip_7d_mm)}` : null].filter(Boolean);
+    grande = el("div", { class: "grande" },
+      el("span", { class: "temp", style: hoy != null ? `--c:${colorLluvia(hoy)}` : "" },
+        hoy == null ? "—" : fmt.format(hoy), hoy == null ? null : el("small", {}, " mm")),
+      el("div", {},
+        el("div", { class: "cielo" }, hoy == null ? "Sin dato de lluvia de hoy" : "Lluvia de hoy"),
+        extra.length ? el("div", { class: "sens" }, extra.join(" · ")) : null));
+  } else {
+    grande = el("div", { class: "grande" },
+      el("span", { class: "temp", style: colorTemp(e.temp_c) ? `--c:${colorTemp(e.temp_c)}` : "" },
+        e.temp_c == null ? "—" : `${fmt.format(e.temp_c)}°`),
+      el("div", {},
+        el("div", { class: "cielo" }, e.cielo || ""),
+        e.sensacion_c != null ? el("div", { class: "sens" }, `Sensación ${fmt.format(e.sensacion_c)}°`) : null));
+  }
+  const coords = `${e.lat.toFixed(3)}, ${e.lon.toFixed(3)}`;
+  const enMapa = enlaceExterno(`https://www.google.com/maps/search/?api=1&query=${e.lat},${e.lon}`, coords);
+  enMapa.title = "Abrir en una app de mapas";
+  const tituloCrudo = { metar: "Reporte METAR (codificado, del aeropuerto)",
+                        synop: "Parte SYNOP (codificado, del SMN)" }[e.fuente] || "Dato original de la fuente";
   cuerpo.replaceChildren(el("section", { class: "detalle" },
     volver,
     el("h2", {}, e.nombre),
     el("p", { class: "sub" }, muestra(e.fuente), "Fuente: ", enlace ? enlaceExterno(enlace, nombre) : nombre),
     el("p", { class: obs.viejo ? "sub viejo" : "sub" }, obs.viejo ? `${obs.texto} · desactualizado` : obs.texto),
-    el("div", { class: "grande" },
-      el("span", { class: "temp", style: colorTemp(e.temp_c) ? `--c:${colorTemp(e.temp_c)}` : "" }, temp),
-      el("div", {},
-        el("div", { class: "cielo" }, e.cielo || ""),
-        e.sensacion_c != null ? el("div", { class: "sens" }, `Sensación ${fmt.format(e.sensacion_c)}°`) : null)),
+    grande,
     el("dl", { class: "datos" },
+      ...(lluvia ? fila("Temperatura", e.temp_c == null ? null : `${fmt.format(e.temp_c)} °C`) : []),
+      ...(lluvia ? fila("Cielo", e.cielo) : []),
+      ...(lluvia ? fila("Sensación", e.sensacion_c == null ? null : `${fmt.format(e.sensacion_c)} °C`) : []),
       ...fila("Viento", textoViento(e)),
       ...fila("Punto de rocío", e.rocio_c == null ? null : `${fmt.format(e.rocio_c)} °C`),
       ...fila("Humedad", e.humedad_pct == null ? null : `${fmt.format(e.humedad_pct)} %`),
@@ -883,7 +1215,8 @@ function dibujarDetalle(e) {
     bloqueLluvia(e),
     el("dl", { class: "datos otros" },
       ...fila("Altura", e.altura_m == null ? null : `${fmt.format(e.altura_m)} m`),
-      ...fila("Ubicación", `${e.lat.toFixed(3)}, ${e.lon.toFixed(3)}`)),
+      el("dt", {}, "Ubicación"), el("dd", {}, enMapa)),
+    e.crudo ? el("p", { class: "crudo-titulo" }, tituloCrudo) : null,
     e.crudo ? el("div", { class: "crudo" }, e.crudo) : null,
     enlace ? el("p", { class: "origen" }, enlaceExterno(enlace,
       enlaceSeguro(e.enlace) ? `Ver esta estación en ${nombre}` : `Ir al sitio de ${nombre}`)) : null
@@ -954,22 +1287,23 @@ function redibujar() {
   e ? dibujarDetalle(e) : (estado.elegida = null, dibujarLista());
 }
 
-async function cargar(forzar = false) {
+async function cargar(pedido = false) {
   clearTimeout(estado.reintento);
-  forzar = forzar && CON_SERVIDOR;
+  const forzar = pedido && CON_SERVIDOR;
   const nodo = document.getElementById("estado");
-  if (forzar || !estado.datos) {
-    nodo.className = "estado";
-    nodo.textContent = forzar ? "Consultando las fuentes…" : "Cargando datos…";
-  }
+  const boton = document.getElementById("actualizar");
+  const antes = estado.datos && estado.datos.generado_utc;
+  if (pedido) { boton.setAttribute("aria-busy", "true"); estado.pedido = { antes }; }
+  if (!estado.datos) { nodo.className = "estado"; nodo.textContent = "Cargando datos…"; }
   try {
     // no-cache: el navegador revalida con el ETag y, si no hay datos nuevos, el
     // servidor contesta 304 sin reenviar nada.
     const r = await fetch(URL_DATOS + (forzar ? "?actualizar=1" : ""), { cache: "no-cache" });
-    if (!r.ok) throw new Error(`el servidor respondió ${r.status}`);
+    if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { http: true });
     const etag = r.headers.get("ETag");
     if (!etag || etag !== estado.etag) {
-      const datos = await r.json();
+      let datos;
+      try { datos = await r.json(); } catch (err) { throw Object.assign(err, { http: true }); }
       prepararDatos(datos);
       const primeraVez = !estado.datos;
       estado.datos = datos;
@@ -984,12 +1318,24 @@ async function cargar(forzar = false) {
     } else {
       dibujarEstado();
     }
+    const cargando = estado.datos.fuentes.some(f => f.cargando);
+    // Pedido del botón "Actualizar": se informa cuando terminan de llegar las fuentes.
+    if (estado.pedido && !cargando) {
+      const ahora = estado.datos.generado_utc;
+      avisar(ahora !== estado.pedido.antes ? `Datos nuevos de las ${fmtHora.format(new Date(ahora))}` : "Sin datos nuevos");
+      estado.pedido = null;
+      boton.removeAttribute("aria-busy");
+    }
     // Mientras haya fuentes actualizándose, se vuelve a pedir en unos segundos.
-    if (estado.datos.fuentes.some(f => f.cargando)) estado.reintento = setTimeout(cargar, REINTENTO_CARGANDO_MS);
+    if (cargando) estado.reintento = setTimeout(cargar, REINTENTO_CARGANDO_MS);
   } catch (err) {
-    nodo.className = "estado error";
-    nodo.textContent = `No se pudieron cargar los datos (${err.message}).` +
-      (CON_SERVIDOR ? " Revisá que servidor.py siga corriendo." : " Se reintenta en unos minutos.");
+    console.warn("No se pudieron cargar los datos:", err);
+    estado.pedido = null;
+    boton.removeAttribute("aria-busy");
+    avisar(err.http ? "Los datos no están disponibles por ahora, se reintenta en unos minutos"
+      : CON_SERVIDOR ? "No se pudo conectar con servidor.py. Revisá que siga corriendo"
+      : "No se pudieron cargar los datos. Revisá la conexión, se reintenta en unos minutos", "error");
+    if (!estado.datos) { nodo.className = "estado error"; nodo.textContent = "Sin datos por ahora"; }
   }
 }
 
@@ -1014,12 +1360,24 @@ document.getElementById("buscar").addEventListener("keydown", ev => {
 });
 document.getElementById("actualizar").addEventListener("click", () => cargar(true));
 document.getElementById("buscar").addEventListener("focus", () => hoja("alta"));
-// En la computadora el listado de fuentes arranca abierto; en el celular (o acostado), cerrado.
-const compacto = matchMedia("(max-width: 700px), (max-height: 500px)");
-document.getElementById("fuentes-caja").open = !compacto.matches;
-compacto.addEventListener("change", () => {
-  document.getElementById("fuentes-caja").open = !compacto.matches;
+// "/" lleva a la búsqueda (salvo que ya se esté escribiendo en otro campo).
+document.addEventListener("keydown", ev => {
+  if (ev.key !== "/" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target.closest && ev.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (document.getElementById("ayuda").open) return;
+  ev.preventDefault();
+  document.getElementById("buscar").focus();
 });
+const selectorOrden = document.getElementById("orden");
+selectorOrden.value = estado.orden;
+selectorOrden.addEventListener("change", () => {
+  estado.orden = selectorOrden.value;
+  localStorage.setItem("orden-lista", estado.orden);
+  estado.listaCompleta = false;
+  if (estado.datos && !estado.elegida) dibujarLista();
+});
+// Las fuentes arrancan plegadas (también en la computadora): la lista queda a la vista.
+const compacto = matchMedia("(max-width: 700px), (max-height: 500px)");
 movil.addEventListener("change", () => {
   panel.style.height = "";
 });
@@ -1027,16 +1385,25 @@ movil.addEventListener("change", () => {
 // --- Estaciones cerca mío ---
 (() => {
   const boton = document.getElementById("cerca");
+  const chip = document.getElementById("chip-cerca");
   if (!("geolocation" in navigator) || !window.isSecureContext) return;
   boton.hidden = false;
+  chip.hidden = false;
   let punto = null, radio = null;
-  boton.addEventListener("click", () => {
+  function marcarCerca() {
+    chip.setAttribute("aria-pressed", String(estado.cerca));
+    boton.classList.toggle("activo", estado.cerca);
+  }
+  function ubicar() {
     boton.setAttribute("aria-busy", "true");
+    chip.setAttribute("aria-busy", "true");
     navigator.geolocation.getCurrentPosition(pos => {
       boton.removeAttribute("aria-busy");
+      chip.removeAttribute("aria-busy");
       const { latitude: lat, longitude: lon, accuracy } = pos.coords;
       estado.ubicacion = [lat, lon];
-      boton.classList.add("activo");
+      estado.cerca = true;
+      marcarCerca();
       if (!punto) {
         radio = L.circle([lat, lon], { radius: accuracy, color: "#1a73e8", weight: 1, fillOpacity: .1, interactive: false }).addTo(mapa);
         punto = L.marker([lat, lon], { icon: L.divIcon({ className: "yo", iconSize: [18, 18] }),
@@ -1051,12 +1418,20 @@ movil.addEventListener("change", () => {
       centrar([lat, lon], Math.max(mapa.getZoom(), 10));
     }, err => {
       boton.removeAttribute("aria-busy");
-      const nodo = document.getElementById("estado");
-      nodo.className = "estado error";
-      nodo.textContent = err.code === err.PERMISSION_DENIED
-        ? "No hay permiso para usar tu ubicación. Activalo en el navegador para ver las estaciones cercanas."
-        : "No se pudo obtener tu ubicación. Probá de nuevo en un rato.";
+      chip.removeAttribute("aria-busy");
+      avisar(err.code === err.PERMISSION_DENIED
+        ? "Sin permiso para usar tu ubicación. Activalo en el navegador para ver las estaciones cercanas"
+        : "No se pudo obtener tu ubicación. Probá de nuevo en un rato", "error");
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60 * 1000 });
+  }
+  boton.addEventListener("click", ubicar);
+  // El chip prende y apaga el orden por cercanía; la primera vez pide la ubicación.
+  chip.addEventListener("click", () => {
+    if (!estado.ubicacion) return ubicar();
+    estado.cerca = !estado.cerca;
+    marcarCerca();
+    estado.listaCompleta = false;
+    if (estado.datos && !estado.elegida) dibujarLista();
   });
 })();
 
