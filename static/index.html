@@ -11,7 +11,7 @@
 <title>Estaciones meteorológicas de Argentina</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root {
@@ -23,6 +23,9 @@
     --acento: #1f6f8b;
     --aviso: #a8540a;
     --sombra: 0 8px 28px rgba(22, 36, 47, .18);
+    --hairline: color-mix(in srgb, var(--tinta) 12%, transparent);
+    --sombra-control: 0 1px 2px rgba(22, 36, 47, .06), 0 4px 12px rgba(22, 36, 47, .10);
+    --curva: cubic-bezier(.22, 1, .36, 1);
     --numeros: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
     color-scheme: light;
   }
@@ -36,6 +39,7 @@
       --acento: #63b6d3;
       --aviso: #f0a23b;
       --sombra: 0 8px 28px rgba(0, 0, 0, .45);
+      --sombra-control: 0 1px 2px rgba(0, 0, 0, .25), 0 4px 12px rgba(0, 0, 0, .30);
       color-scheme: dark;
     }
   }
@@ -75,24 +79,43 @@
   .cuerpo { overscroll-behavior: contain; }
 
   /* Botón "cerca mío": en la computadora debajo del zoom; en el celular flota sobre la hoja. */
+  /* Controles flotantes (cerca mío, zoom, capa de lluvia): un mismo estilo. */
+  .cerca, .leaflet-bar, .leaflet-touch .leaflet-bar {
+    background: var(--panel);
+    border: 1px solid var(--hairline); border-radius: 8px;
+    box-shadow: var(--sombra-control);
+    background-clip: border-box;
+  }
+  .leaflet-bar { overflow: hidden; }
+  .cerca, .leaflet-bar a, .leaflet-touch .leaflet-bar a {
+    width: 36px; height: 36px; line-height: 36px; padding: 0;
+    display: grid; place-items: center;
+    color: var(--tinta-suave); background: var(--panel);
+    transition: color .15s var(--curva), background-color .15s var(--curva);
+  }
+  .leaflet-bar a, .leaflet-bar a:first-child, .leaflet-bar a:last-child { border-radius: 0; text-indent: 0; }
+  .leaflet-bar a { border-bottom: 1px solid var(--hairline); }
+  .leaflet-bar a:last-child { border-bottom: 0; }
+  .leaflet-bar a:hover, .leaflet-bar a:focus { color: var(--tinta); background: color-mix(in srgb, var(--tinta) 6%, var(--panel)); }
+  .leaflet-bar a.leaflet-disabled { color: color-mix(in srgb, var(--tinta-suave) 40%, transparent); background: var(--panel); }
+  .icono, .cerca svg, .leaflet-bar svg {
+    width: 18px; height: 18px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  }
   .cerca {
     position: fixed; z-index: 1000;
-    top: calc(84px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
-    width: 34px; height: 34px; padding: 0;
-    display: grid; place-items: center;
-    background: var(--panel); color: var(--acento);
-    border: 2px solid rgba(0, 0, 0, .2); border-radius: 4px;
-    background-clip: padding-box;
+    top: calc(94px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
   }
+  @media (hover: hover) { .cerca:hover { color: var(--tinta); border-color: var(--hairline); } }
+  .cerca.activo { color: var(--acento); }
   .cerca[hidden] { display: none; }
-  .cerca svg { width: 20px; height: 20px; }
   .cerca[aria-busy="true"] svg { animation: girar 1s linear infinite; }
   @keyframes girar { to { transform: rotate(360deg); } }
   .yo { background: #1a73e8; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 1px 4px rgba(0,0,0,.4); }
-  .cabecera { padding: 18px 18px 12px; border-bottom: 1px solid var(--linea); }
+  .cabecera { padding: 16px 16px 12px; border-bottom: 1px solid var(--linea); }
   h1 {
     font-family: var(--numeros);
-    font-weight: 700; font-size: 1.5rem; line-height: 1.1;
+    font-weight: 600; font-size: 1.5rem; line-height: 1.1;
     margin: 0 0 4px;
   }
   .estado { margin: 0; color: var(--tinta-suave); font-size: .9rem; }
@@ -110,73 +133,94 @@
     background: transparent;
     border: 1px solid var(--linea); border-radius: 8px;
     padding: 8px 12px; cursor: pointer;
+    transition: color .15s var(--curva), background-color .15s var(--curva), border-color .15s var(--curva);
   }
   @media (hover: hover) { button:hover { border-color: var(--acento); } }
   :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
-  .fuentes { padding: 10px 18px; border-bottom: 1px solid var(--linea); display: grid; gap: 6px; }
-  .fuente { display: flex; align-items: baseline; gap: 8px; font-size: .92rem; cursor: pointer; }
-  .fuente .cuenta { margin-left: auto; font-family: var(--numeros); color: var(--tinta-suave); }
-  .fuente-nota { margin: -2px 0 2px 24px; font-size: .82rem; color: var(--aviso); }
+  .fuentes { padding: 8px 16px; border-bottom: 1px solid var(--linea); display: grid; gap: 0; }
+  .fuente { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: .92rem; cursor: pointer; }
+  .fuente .cuenta { margin-left: auto; font-family: var(--numeros); color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+  .fuente-nota { margin: 0 0 4px 24px; font-size: .82rem; color: var(--aviso); }
   .fuente-nota.suave { color: var(--tinta-suave); }
   .fuentes { max-height: 34vh; overflow-y: auto; }
+  /* Firma: la forma del marcador indica la fuente (cuadrado SMN, redondeado, punteado privada). */
+  .muestra {
+    display: inline-block; flex: none; width: 16px; height: 10px; vertical-align: -1px;
+    border: 1.5px solid var(--tinta-suave); border-radius: 5px;
+    background: color-mix(in srgb, var(--tinta-suave) 18%, transparent);
+  }
+  .muestra.smn { border-radius: 2px; }
+  .muestra.privada { border-style: dashed; background: transparent; }
 
   .cuerpo { flex: 1; overflow-y: auto; }
-  .lista { list-style: none; margin: 0; padding: 6px 0; }
+  .lista { list-style: none; margin: 0; padding: 4px 0; }
   .lista button {
-    width: 100%; display: flex; align-items: baseline; gap: 10px;
-    border: 0; border-radius: 0; padding: 7px 18px;
+    width: 100%; display: flex; align-items: center; gap: 12px;
+    border: 0; border-radius: 0; padding: 8px 16px; min-height: 48px;
     color: var(--tinta); font-weight: 500; text-align: left;
   }
-  @media (hover: hover) { .lista button:hover { background: color-mix(in srgb, var(--acento) 8%, transparent); } }
-  .lista button:active { background: color-mix(in srgb, var(--acento) 12%, transparent); }
-  .lista .t { margin-left: auto; font-family: var(--numeros); font-weight: 600; }
+  @media (hover: hover) { .lista button:hover { background: color-mix(in srgb, var(--tinta) 6%, transparent); } }
+  .lista button:active { background: color-mix(in srgb, var(--tinta) 10%, transparent); }
+  .lista .t { margin-left: auto; font-family: var(--numeros); font-weight: 600; font-variant-numeric: tabular-nums; }
   .lista .nombre { min-width: 0; }
   .lista small { display: block; font-size: .78rem; font-weight: 400; color: var(--tinta-suave); }
-  .vacio { padding: 18px; color: var(--tinta-suave); }
+  .vacio { padding: 16px; color: var(--tinta-suave); }
   a { color: var(--acento); }
-  .fuente a { text-decoration: none; font-size: .85rem; }
-  .origen { margin: 12px 0 0; font-size: .88rem; color: var(--tinta-suave); }
+  .fuente a { display: grid; place-items: center; color: var(--tinta-suave); }
+  .fuente a .icono { width: 16px; height: 16px; }
+  .origen { margin: 16px 0 0; font-size: .88rem; color: var(--tinta-suave); }
 
   .fuentes-caja { border-bottom: 1px solid var(--linea); }
   .fuentes-caja > summary {
-    padding: 10px 18px; cursor: pointer; font-weight: 600; font-size: .92rem;
+    padding: 12px 16px; cursor: pointer; font-weight: 600; font-size: .92rem;
     list-style-position: inside;
   }
   .fuentes-caja > summary .resumen { font-weight: 400; color: var(--tinta-suave); }
   .fuentes-caja .fuentes { border-bottom: 0; padding-top: 0; }
   .asa { display: none; }
 
-  .detalle { padding: 16px 18px 20px; }
-  .detalle .volver { margin-bottom: 14px; }
+  .detalle { padding: 16px 16px 20px; }
+  .detalle .volver {
+    display: inline-flex; align-items: center; gap: 4px;
+    margin: 0 0 12px -4px; padding: 4px 8px 4px 4px; min-height: 32px;
+    border: 0; font-size: .88rem; font-weight: 500; color: var(--tinta-suave);
+  }
+  .detalle .volver .icono { width: 16px; height: 16px; }
+  @media (hover: hover) { .detalle .volver:hover { color: var(--tinta); background: color-mix(in srgb, var(--tinta) 6%, transparent); } }
   .detalle h2 { font-family: var(--numeros); font-weight: 600; font-size: 1.3rem; line-height: 1.15; margin: 0; }
   .detalle .sub { color: var(--tinta-suave); font-size: .88rem; margin: 2px 0 0; }
+  .detalle .sub .muestra { margin-right: 4px; }
   .detalle .sub.viejo { color: var(--aviso); }
-  .grande { display: flex; align-items: center; gap: 14px; margin: 16px 0 10px; }
+  .grande { display: flex; align-items: center; gap: 12px; margin: 16px 0 12px; }
+  /* La cifra va en el color de texto; el color de la escala queda como barra debajo. */
   .grande .temp {
-    font-family: var(--numeros); font-weight: 600;
+    font-family: var(--numeros); font-weight: 600; font-variant-numeric: tabular-nums;
     font-size: 4.2rem; line-height: .9;
-    color: var(--c, var(--tinta));
+    color: var(--tinta);
+  }
+  .grande .temp::after {
+    content: ""; display: block; height: 4px; margin-top: 8px; border-radius: 2px;
+    background: var(--c, var(--linea));
   }
   .grande .cielo { font-size: 1.05rem; font-weight: 500; }
   .grande .sens { color: var(--tinta-suave); font-size: .88rem; }
   dl.datos { margin: 0; display: grid; grid-template-columns: 1fr auto; }
-  dl.datos dt, dl.datos dd { padding: 9px 0; border-top: 1px solid var(--linea); margin: 0; }
-  dl.datos dd { font-family: var(--numeros); font-weight: 600; font-size: 1.05rem; text-align: right; }
-  .lluvia { margin-top: 14px; }
-  .lluvia h3 { margin: 0 0 4px; font-size: .78rem; font-weight: 600; text-transform: uppercase;
-               letter-spacing: .04em; color: #2f6fb8; }
-  .lluvia h3 span { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--tinta-suave); }
-  .lluvia dl.datos { border-left: 3px solid color-mix(in srgb, #2f6fb8 45%, transparent); padding-left: 10px; }
-  dl.datos.otros { margin-top: 14px; }
+  dl.datos dt, dl.datos dd { padding: 8px 0; line-height: 20px; border-top: 1px solid var(--linea); margin: 0; }
+  dl.datos dd { font-family: var(--numeros); font-weight: 600; font-size: 1.05rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .lluvia { margin-top: 16px; }
+  .lluvia h3 { margin: 0 0 4px; font-size: .92rem; font-weight: 600; color: var(--tinta); }
+  .lluvia h3 span { font-weight: 400; color: var(--tinta-suave); }
+  .lluvia dl.datos { border-left: 2px solid var(--linea); padding-left: 12px; }
+  dl.datos.otros { margin-top: 16px; }
   .crudo {
-    margin-top: 14px; padding: 10px; border-radius: 8px;
+    margin-top: 16px; padding: 12px; border-radius: 8px;
     background: color-mix(in srgb, var(--tinta) 6%, transparent);
     font-family: ui-monospace, Consolas, monospace; font-size: .8rem;
     overflow-wrap: anywhere;
   }
 
-  .escala { padding: 10px 18px 14px; border-top: 1px solid var(--linea); font-size: .8rem; color: var(--tinta-suave); }
+  .escala { padding: 12px 16px 16px; border-top: 1px solid var(--linea); font-size: .8rem; color: var(--tinta-suave); }
   .escala .barra { height: 8px; border-radius: 4px; margin-bottom: 4px; }
   .escala .marcas { display: flex; justify-content: space-between; font-family: var(--numeros); }
 
@@ -185,7 +229,8 @@
   .pin {
     position: absolute; transform: translate(-50%, -50%);
     min-width: 34px; padding: 2px 6px;
-    font-family: var(--numeros); font-weight: 700; font-size: 14px; line-height: 18px;
+    font-family: var(--numeros); font-weight: 600; font-size: 14px; line-height: 18px;
+    font-variant-numeric: tabular-nums;
     text-align: center; white-space: nowrap;
     color: #10202a;
     background: var(--c);
@@ -197,24 +242,21 @@
   .pin.smn { border-radius: 4px; }
   .pin.red { font-size: 12px; line-height: 15px; min-width: 28px; padding: 1px 4px; border-width: 1px; }
   .pin.privada { border-style: dashed; opacity: .9; }
-  .fuentes-titulo { margin: 6px 0 0; font-size: .78rem; font-weight: 600; text-transform: uppercase;
-                    letter-spacing: .04em; color: var(--tinta-suave); }
+  .fuentes-titulo { margin: 8px 0 4px; font-size: .82rem; font-weight: 500; color: var(--tinta-suave); }
   .pin.elegido { outline: 3px solid var(--tinta); outline-offset: 1px; z-index: 1; }
   .pin.sin-dato { background: #b9c3c9; }
   .pin.oscuro { color: #fff; }
-  .capa-lluvia a { display: grid; place-items: center; }
   /* En la computadora va debajo del botón "cerca mío". */
-  @media (min-width: 701px) { .leaflet-top .capa-lluvia { margin-top: 54px; } }
-  @media (min-width: 701px) and (pointer: coarse) { .leaflet-top .capa-lluvia { margin-top: 70px; } }
-  .capa-lluvia svg { width: 18px; height: 18px; fill: none; stroke: #2f6fb8; stroke-width: 2; }
-  .capa-lluvia.activo a { background: #2f6fb8; }
-  .capa-lluvia.activo svg { fill: #fff; stroke: #fff; }
+  @media (min-width: 701px) { .leaflet-top .capa-lluvia { margin-top: 56px; } }
+  @media (min-width: 701px) and (pointer: coarse) { .leaflet-top .capa-lluvia { margin-top: 64px; } }
+  .capa-lluvia.activo a, .capa-lluvia.activo a:hover { color: var(--acento); background: color-mix(in srgb, var(--acento) 12%, var(--panel)); }
+  .capa-lluvia.activo svg { fill: color-mix(in srgb, currentColor 25%, transparent); }
   /* Con el dedo, los marcadores se pueden tocar aunque sean chicos. */
   @media (pointer: coarse) {
     .pin::after { content: ""; position: absolute; inset: -9px -5px; }
     .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
-    .cerca { width: 48px; height: 48px; top: calc(112px + env(safe-area-inset-top)); }
-    input[type="search"], button { min-height: 44px; }
+    .cerca { width: 44px; height: 44px; top: calc(110px + env(safe-area-inset-top)); }
+    input[type="search"], button, .detalle .volver { min-height: 44px; }
   }
 
   /* Celular acostado: el panel lateral se achica para dejar lugar al mapa. */
@@ -224,12 +266,12 @@
       left: calc(8px + env(safe-area-inset-left)); width: 320px;
     }
     h1 { display: none; }
-    .cabecera { padding: 12px 14px 10px; }
+    .cabecera { padding: 12px 16px 8px; }
     .estado { font-size: .82rem; }
     .acciones { margin-top: 8px; }
-    .fuentes-caja > summary { padding: 12px 14px; }
-    .fuentes { padding: 6px 14px 10px; }
-    .lista button { padding: 9px 14px; }
+    .fuentes-caja > summary { padding: 12px 16px; }
+    .fuentes { padding: 4px 16px 8px; }
+    .lista button { padding: 8px 16px; }
     .escala { display: none; }
   }
 
@@ -238,7 +280,7 @@
     .panel {
       top: auto; left: 0; right: 0; bottom: 0; width: auto;
       height: var(--alto-hoja); border-radius: 16px 16px 0 0;
-      transition: height .25s ease;
+      transition: height .3s var(--curva);
       padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       overflow: visible;  /* deja ver el botón "cerca mío" que flota encima */
     }
@@ -249,41 +291,39 @@
     .cuerpo { min-height: 0; }
     .asa {
       display: flex; justify-content: center; align-items: center;
-      width: 100%; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 16px 16px 0 0;
+      width: 100%; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 16px 16px 0 0;
       flex: none; touch-action: none; cursor: grab;
     }
-    .asa span { width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--tinta) 25%, transparent); }
-    .cabecera { padding: 0 14px 10px; touch-action: none; }
+    .asa span { width: 44px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--tinta) 25%, transparent); }
+    .cabecera { padding: 0 16px 12px; touch-action: none; }
     h1 { display: none; }
     .estado { font-size: .8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .acciones { margin-top: 8px; }
     input[type="search"] { font-size: 16px; min-height: 44px; } /* menos de 16px hace que iOS haga zoom al tocar */
-    button { padding: 9px 12px; min-height: 44px; }
-    .fuentes-caja > summary { padding: 0 14px; min-height: 44px; display: flex; align-items: center; gap: 6px; }
-    .fuentes-caja > summary::before { content: "▸"; transition: transform .2s; }
+    button { padding: 8px 12px; min-height: 44px; }
+    .fuentes-caja > summary { padding: 0 16px; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+    .fuentes-caja > summary::before { content: "▸"; transition: transform .2s var(--curva); }
     .fuentes-caja[open] > summary::before { transform: rotate(90deg); }
     .fuentes-caja > summary::-webkit-details-marker { display: none; }
     .fuentes-caja > summary { list-style: none; }
-    .fuentes { padding: 0 14px 10px; max-height: none; gap: 0; }
+    .fuentes { padding: 0 16px 12px; max-height: none; gap: 0; }
     .fuente { align-items: center; min-height: 44px; padding: 0; }
     .fuente input { width: 20px; height: 20px; margin: 0 4px 0 0; flex: none; }
     .fuente a { display: grid; place-items: center; min-width: 36px; min-height: 44px; margin: 0 -8px; }
-    .fuente-nota { margin: -6px 0 6px 28px; }
-    .lista button { padding: 11px 14px; min-height: 52px; }
-    .detalle { padding: 4px 14px 20px; }
-    .detalle .volver { margin-bottom: 10px; }
+    .fuente-nota { margin: -4px 0 8px 28px; }
+    .lista button { padding: 12px 16px; min-height: 52px; }
+    .detalle { padding: 4px 16px 20px; }
+    .detalle .volver { margin-bottom: 8px; }
     .grande .temp { font-size: 3.4rem; }
     .escala { display: none; }
     .leaflet-control-zoom { display: none; }
     /* Viendo una estación se esconde la búsqueda para que el detalle entre en la hoja. */
     .panel.con-detalle .cabecera, .panel.con-detalle .fuentes-caja { display: none; }
     .cerca {
-      position: absolute; top: -58px; right: calc(12px + env(safe-area-inset-right));
-      width: 46px; height: 46px; min-height: 0;
-      border: 0; border-radius: 50%; box-shadow: var(--sombra);
-      transition: opacity .2s;
+      position: absolute; top: -56px; right: calc(10px + env(safe-area-inset-right));
+      width: 44px; height: 44px; min-height: 0;
+      transition: color .15s var(--curva), opacity .2s var(--curva);
     }
-    .cerca svg { width: 22px; height: 22px; }
     .panel[data-hoja="alta"] .cerca { opacity: 0; pointer-events: none; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -337,8 +377,8 @@ const HORAS_VIEJO = 3;
 const OFICIALES = new Set(["metar", "smn", "synop"]);
 
 const fmt = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
-const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" });
-const fmtFecha = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmtHora = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const fmtFecha = new Intl.DateTimeFormat("es-AR", { timeZone: ZONA, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 // Escala de temperatura (°C → color)
 const ESCALA = [[-10, [74, 92, 196]], [0, [96, 150, 220]], [10, [118, 200, 205]],
@@ -406,7 +446,10 @@ L.control.attribution({ position: movil.matches ? "topright" : "bottomright" }).
 mapa.fitBounds([[-55.2, -73.6], [-21.7, -53.6]], movil.matches
   ? { paddingTopLeft: [0, 20], paddingBottomRight: [0, panel.getBoundingClientRect().height + 20] }
   : { paddingTopLeft: [panel.getBoundingClientRect().right + 10, 0] });
-L.control.zoom({ position: "topright" }).addTo(mapa);
+// Iconos de línea (mismo tamaño y trazo en todos los controles).
+const ICONO = d => `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+L.control.zoom({ position: "topright", zoomInText: ICONO('<path d="M12 5v14M5 12h14"/>'),
+                 zoomOutText: ICONO('<path d="M5 12h14"/>') }).addTo(mapa);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 18,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -439,7 +482,7 @@ const BotonLluvia = L.Control.extend({
     const boton = L.DomUtil.create("a", "", caja);
     boton.href = "#";
     boton.setAttribute("role", "button");
-    boton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/></svg>';
+    boton.innerHTML = ICONO('<path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/>');
     const marcar = () => {
       const activo = estado.modo === "lluvia";
       caja.classList.toggle("activo", activo);
@@ -591,9 +634,15 @@ function prioridad(e) {
   return (estado.prioridad.get(e.fuente) ?? 99) + (e.temp_c == null ? 100 : 0);
 }
 
+// Forma del marcador según la fuente: cuadrado el SMN, punteado las redes privadas.
+function forma(fuente) {
+  if (["smn", "synop"].includes(fuente)) return "smn";
+  return estado.tipo.get(fuente) === "privada" ? "privada" : "";
+}
+const muestra = fuente => el("span", { class: `muestra ${forma(fuente)}`, "aria-hidden": "true" });
+
 function htmlPin(e) {
-  const clases = ["pin", ["smn", "synop"].includes(e.fuente) ? "smn" : "", OFICIALES.has(e.fuente) ? "" : "red",
-                  esPrivada(e) ? "privada" : "", estado.elegida === e.id ? "elegido" : ""];
+  const clases = ["pin", forma(e.fuente), OFICIALES.has(e.fuente) ? "" : "red", estado.elegida === e.id ? "elegido" : ""];
   if (estado.modo === "lluvia") {
     const v = lluviaHoy(e);
     clases.push(v >= 10 ? "oscuro" : "", v == null ? "sin-dato" : "");
@@ -666,10 +715,11 @@ function dibujarEstado() {
   const cargando = d.fuentes.filter(f => f.cargando).length;
   const v = estado.enVista;
   nodo.className = "estado";
-  nodo.textContent = `${total} estaciones, datos de las ${fmtHora.format(new Date(d.generado_utc))}` +
-    (cargando ? ` (actualizando ${cargando} ${cargando === 1 ? "fuente" : "fuentes"}…)` : "") +
-    (estado.modo === "lluvia" ? " · Mapa: lluvia de hoy (mm)" : "") +
-    (v && v.dibujadas < v.total ? ` · En el mapa: ${v.dibujadas} de ${v.total} en esta zona; acercá para ver todas.` : "");
+  const partes = [`${total} estaciones`, `datos de las ${fmtHora.format(new Date(d.generado_utc))}`];
+  if (cargando) partes.push(`actualizando ${cargando} ${cargando === 1 ? "fuente" : "fuentes"}`);
+  if (estado.modo === "lluvia") partes.push("lluvia de hoy en mm");
+  if (v && v.dibujadas < v.total) partes.push(`${v.dibujadas} de ${v.total} a la vista, acercá para ver todas`);
+  nodo.textContent = partes.join(" · ");
 }
 
 function dibujarFuentes() {
@@ -685,8 +735,13 @@ function dibujarFuentes() {
     }});
     casilla.checked = !estado.ocultas.has(f.id);
     const sitio = enlaceSeguro(f.sitio);
-    caja.append(el("label", { class: "fuente" }, casilla, f.nombre,
-      sitio ? enlaceExterno(sitio, "↗") : null,
+    const ir = sitio ? enlaceExterno(sitio) : null;
+    if (ir) {
+      ir.innerHTML = ICONO('<path d="M7 17 17 7M8 7h9v9"/>');
+      ir.setAttribute("aria-label", `Sitio de ${f.nombre}`);
+      ir.title = ir.getAttribute("aria-label");
+    }
+    caja.append(el("label", { class: "fuente" }, casilla, muestra(f.id), f.nombre, ir,
       el("span", { class: "cuenta" }, String(f.mostradas))));
     if (f.cargando && !f.recibidas && f.ok) caja.append(el("p", { class: "fuente-nota suave" }, "Cargando…"));
     else if (!f.ok) caja.append(el("p", { class: "fuente-nota" }, `No respondió: ${f.error}`));
@@ -705,8 +760,16 @@ function distanciaKm(e) {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 
+// En la computadora, al abrir una estación se pliegan las fuentes para que el detalle
+// quede a la vista; al volver a la lista se restaura como estaba.
+let fuentesAntes = null;
+
 function dibujarLista() {
   const cuerpo = document.getElementById("cuerpo");
+  if (panel.classList.contains("con-detalle") && fuentesAntes != null) {
+    document.getElementById("fuentes-caja").open = fuentesAntes;
+    fuentesAntes = null;
+  }
   panel.classList.remove("con-detalle");
   // Con la ubicación del usuario, la lista va de la más cercana a la más lejana.
   const cerca = estado.ubicacion && !estado.filtro;
@@ -719,13 +782,13 @@ function dibujarLista() {
   }
   if (!lista.length) {
     cuerpo.replaceChildren(el("p", { class: "vacio" },
-      estado.filtro ? "Ninguna estación coincide con la búsqueda." : "No hay estaciones para mostrar con las fuentes elegidas."));
+      estado.filtro ? "Ninguna estación coincide con la búsqueda" : "No hay estaciones para mostrar con las fuentes elegidas"));
     return;
   }
   // Armar miles de botones de una vez traba el panel: se muestran de a poco.
   const mostrar = estado.listaCompleta ? lista : lista.slice(0, LISTA_INICIAL);
   const km = e => e._km < 10 ? fmt.format(e._km) : Math.round(e._km);
-  cuerpo.replaceChildren(cerca ? el("p", { class: "fuentes-titulo", style: "margin: 10px 18px 0" }, "Más cercanas a vos") : "",
+  cuerpo.replaceChildren(cerca ? el("p", { class: "fuentes-titulo", style: "margin: 12px 16px 0" }, "Más cercanas a vos") : "",
     el("ul", { class: "lista" }, ...mostrar.map(e =>
     el("li", {}, el("button", { type: "button", onclick: () => elegir(e.id, true) },
       el("span", { class: "nombre" }, e.nombre,
@@ -798,13 +861,15 @@ function dibujarDetalle(e) {
   const enlace = enlaceSeguro(e.enlace) || enlaceSeguro(fuente && fuente.sitio);
   const obs = relativo(e.hora_utc);
   const temp = e.temp_c == null ? "—" : `${fmt.format(e.temp_c)}°`;
+  const volver = el("button", { type: "button", class: "volver", onclick: () => elegir(null) });
+  volver.innerHTML = ICONO('<path d="M19 12H5M11 18l-6-6 6-6"/>') + "Volver a la lista";
   cuerpo.replaceChildren(el("section", { class: "detalle" },
-    el("button", { type: "button", class: "volver", onclick: () => elegir(null) }, "Volver a la lista"),
+    volver,
     el("h2", {}, e.nombre),
-    el("p", { class: "sub" }, "Fuente: ", enlace ? enlaceExterno(enlace, nombre) : nombre),
-    el("p", { class: obs.viejo ? "sub viejo" : "sub" }, obs.viejo ? `${obs.texto}. Dato desactualizado.` : obs.texto),
+    el("p", { class: "sub" }, muestra(e.fuente), "Fuente: ", enlace ? enlaceExterno(enlace, nombre) : nombre),
+    el("p", { class: obs.viejo ? "sub viejo" : "sub" }, obs.viejo ? `${obs.texto} · desactualizado` : obs.texto),
     el("div", { class: "grande" },
-      el("span", { class: "temp", style: `--c:${colorTemp(e.temp_c) || "inherit"}` }, temp),
+      el("span", { class: "temp", style: colorTemp(e.temp_c) ? `--c:${colorTemp(e.temp_c)}` : "" }, temp),
       el("div", {},
         el("div", { class: "cielo" }, e.cielo || ""),
         e.sensacion_c != null ? el("div", { class: "sens" }, `Sensación ${fmt.format(e.sensacion_c)}°`) : null)),
@@ -824,6 +889,11 @@ function dibujarDetalle(e) {
       enlaceSeguro(e.enlace) ? `Ver esta estación en ${nombre}` : `Ir al sitio de ${nombre}`)) : null
   ));
   cuerpo.scrollTop = 0;
+  const caja = document.getElementById("fuentes-caja");
+  if (!panel.classList.contains("con-detalle") && !compacto.matches) {
+    fuentesAntes = caja.open;
+    caja.open = false;
+  }
   panel.classList.add("con-detalle");
 }
 
@@ -966,6 +1036,7 @@ movil.addEventListener("change", () => {
       boton.removeAttribute("aria-busy");
       const { latitude: lat, longitude: lon, accuracy } = pos.coords;
       estado.ubicacion = [lat, lon];
+      boton.classList.add("activo");
       if (!punto) {
         radio = L.circle([lat, lon], { radius: accuracy, color: "#1a73e8", weight: 1, fillOpacity: .1, interactive: false }).addTo(mapa);
         punto = L.marker([lat, lon], { icon: L.divIcon({ className: "yo", iconSize: [18, 18] }),
