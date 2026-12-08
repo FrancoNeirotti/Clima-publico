@@ -1,6 +1,6 @@
 # Estaciones meteorológicas de Argentina
 
-Mapa estilo Wunderground con las estaciones públicas del país. Un servidor
+Mapa estilo con las estaciones públicas del país. Un servidor
 local en Python junta los datos de cada fuente, los pasa a un formato común y
 los sirve a un mapa que se actualiza solo cada 5 minutos.
 
