@@ -1,183 +1,90 @@
-# Estaciones meteorológicas de Argentina
+# Clima público: estaciones meteorológicas de Argentina
 
-Mapa estilo con las estaciones públicas del país. Un servidor
-local en Python junta los datos de cada fuente, los pasa a un formato común y
-los sirve a un mapa que se actualiza solo cada 5 minutos.
+#### Video Demo: https://www.youtube.com/watch?v=ytmy6KUjyJ0
 
-Fuentes incluidas (en orden de prioridad):
+#### Description:
 
-| Fuente | Qué trae | Estaciones aprox. |
-|---|---|---|
-| **Aeropuertos (METAR)** | API pública de aviationweather.gov, aeródromos argentinos (OACI "SA…") | 15–60 según la hora |
-| **SMN, tiempo presente** | Datos abiertos del Servicio Meteorológico Nacional, cada hora | ~120 |
-| **SMN, partes SYNOP** | Los mismos observatorios vía OGIMET, con número OMM; respaldo del anterior y bases antárticas | ~110 |
-| **Mendoza (DACC)** | Red agrometeorológica de Contingencias Climáticas, feed público | ~60 |
-| **San Luis (REM)** | Red de Estaciones Meteorológicas de la provincia | ~60 |
-| **Tucumán (EEAOC)** | Red agrometeorológica de la Estación Experimental Obispo Colombres | ~40 |
-| **Bahía Blanca (BCP)** | Red de la Bolsa de Cereales y Productos (sudoeste bonaerense, La Pampa) | ~35 |
-| **Entre Ríos (Hidráulica)** | Estaciones automáticas de la Dirección de Hidráulica | 3–5 activas |
-| **INTA** | Estaciones automáticas del SIGA que transmiten en tiempo real | ~70 |
-| **SNIH** | Sistema Nacional de Información Hídrica: RMET, SiNaRaMe, Red Hidrológica Nacional, CIRHBAS… | ~250 |
-| **INA** | Base del sistema de alerta del Instituto Nacional del Agua (RHN-SAT y otras) | ~190 |
+Clima público es un mapa en vivo con unas 1600 estaciones meteorológicas de Argentina. Junta 17 fuentes públicas, entre redes oficiales (SMN, INTA, INA, SNIH y redes provinciales) y redes privadas o ciudadanas que publican sus datos abiertamente (WeatherLink, Ambient Weather, Weathercloud, AWEKAS, CWOP y Sensor.Community). Las pasa a un formato común y las muestra en un solo mapa, coloreadas por temperatura o por la lluvia del día. El mapa publicado se actualiza solo cada 5 minutos:
 
-Redes privadas y ciudadanas que publican sus datos abiertamente (en el mapa se
-ven con borde punteado y se pueden ocultar desde el panel):
+**https://franconeirotti.github.io/Clima-publico/**
 
-| Fuente | Qué trae | Estaciones aprox. |
-|---|---|---|
-| **WeatherLink** | Estaciones Davis que sus dueños dejan públicas en weatherlink.com/map (productores, acopios, terminales portuarias). Una consulta por estación: se actualiza cada hora | cientos |
-| **Ambient Weather** | Mapa público de ambientweather.net | ~200 |
-| **AWEKAS** | Red de estaciones particulares awekas.at (sesión anónima que entrega la propia API) | ~30 |
-| **CWOP** | Estaciones ciudadanas CWOP/APRS vía findU.com | decenas |
-| **Weathercloud** | Mapa público de weathercloud.net; no trae la hora de cada lectura, se usa la de la descarga | ~500 |
-| **Sensor.Community** | Sensores ciudadanos de temperatura y humedad (datos abiertos) | ~6 |
+### El problema
 
-Las plataformas mundiales se filtran con un contorno aproximado del país
-(`CONTORNO_ARGENTINA` en `fuentes/comun.py`), preciso a unos 20–30 km en las fronteras.
+En Argentina hay muchas estaciones meteorológicas, pero sus datos están repartidos. Cada organismo, provincia o plataforma publica por su lado, en su propio formato (JSON, texto plano, partes SYNOP, METAR) y con sus propias unidades. Para comparar el tiempo en dos lugares había que abrir varios sitios y convertir unidades a mano. Este proyecto resuelve eso con una sola vista común.
 
-Revisadas y no incluidas porque piden registro, clave o bloquean el acceso
-externo: Weather Underground, Netatmo, Ecowitt, WeatherFlow Tempest, Windguru
-(responde "Unauthorized" fuera de su sitio), Holfuy (una sola estación, con
-contraseña), Meteoclimatic, Met Office WOW (dado de baja) y OpenWindMap (sin
-estaciones en el país).
+### Cómo funciona
 
-Cuando dos estaciones de fuentes distintas están a menos de 2 km, se muestra
-una sola: la de la fuente que figura primero en la tabla.
+El proyecto tiene tres piezas:
 
-### Lluvia
+1. **Backend en Python** (`servidor.py` y la carpeta `fuentes/`). Descarga cada fuente, limpia los valores, descarta duplicados y valores atípicos, y arma un único JSON. Usa solo la biblioteca estándar de Python, sin dependencias externas.
+2. **Frontend de un solo archivo** (`static/index.html`). HTML, CSS y JavaScript con Leaflet y OpenStreetMap. Dibuja los marcadores, la lista de estaciones, el detalle de cada una y la hoja deslizable del celular.
+3. **Automatización con GitHub Actions**. Un workflow corre el backend cada 5 minutos y publica el JSON; otro publica la página en GitHub Pages. Así el sitio funciona sin un servidor propio.
 
-Cada fuente informa la lluvia acumulada en períodos distintos, así que se guarda
-en campos separados y el detalle de la estación los muestra agrupados en un bloque
-"Lluvia", cada uno con su período (si la fuente no lo informa, no aparece). El
-botón con la gota del mapa colorea los marcadores por la lluvia de hoy.
+El mismo código corre de dos formas. En modo local, `python servidor.py` levanta un servidor HTTP que actualiza las fuentes en segundo plano y responde en `/api/estaciones`. En el sitio publicado, GitHub Actions corre `python servidor.py --generar` y la página lee un archivo estático.
 
-- `precip_intensidad_mmh`: intensidad actual, en mm/h.
-- `precip_hoy_mm`: desde las 0 h (hora local) del día de la observación.
-- `precip_1h_mm` y `precip_24h_mm`: última hora y últimas 24 horas.
-- `precip_mm`, `precip_horas` y `precip_hasta_utc`: otro período, de `precip_horas`
-  horas que terminan en `precip_hasta_utc` (partes SYNOP, totales diarios del INA,
-  suma de 24 h del SNIH).
-- `precip_evento_mm`: la tormenta en curso o la última (la consola la reinicia tras
-  unas horas sin lluvia).
-- `precip_7d_mm`, `precip_30d_mm`: últimos 7 y 30 días.
-- `precip_semana_mm`, `precip_mes_mm`, `precip_anio_mm`: semana (desde el domingo),
-  mes y año calendario en curso.
-- `precip_ultima_utc`: cuándo llovió por última vez.
-- `precip_fuente`: si la lluvia viene de otra fuente de la misma estación. Las
-  estaciones del SMN y los aeropuertos no la informan, pero sus partes SYNOP sí:
-  como el SYNOP queda oculto por duplicado, su lluvia pasa a la estación mostrada.
+### Qué hace cada archivo
 
-| Fuente | Lluvia |
-|---|---|
-| Aeropuertos (METAR), SMN tiempo presente | No la informan (se completa con el SYNOP de la misma estación) |
-| SMN, partes SYNOP | Grupo 6RRRt: 6 h hasta las 00 y 06 UTC y 24 h hasta las 12 UTC (del último parte que la trae); grupo 7RRRR de la sección 333: últimas 24 h |
-| Mendoza (DACC) | Del día (no está documentado; se deduce porque solo crece durante el día) |
-| San Luis (REM) | Última hora, 24 h, 30 días y año |
-| Tucumán (EEAOC) | Del día y del mes |
-| Bahía Blanca (BCP) | Del día, 7 días, mes y año |
-| Entre Ríos (Hidráulica) | Del día (sumando los intervalos del archivo de WeatherLink desde las 0 h), intensidad máxima del último intervalo, y mes y año del resumen NOAA de la consola (se lee cada hora) |
-| INTA | Del día (el acumulado de 4 días queda en el texto original) |
-| SNIH | Suma de los registros de las últimas 24 h (cada registro es la lluvia de 1 o 4 h según la red; se consulta cada hora) y, en las horarias, la de la última hora |
-| INA | Total diario de las 24 h que terminan a las 9 h (hora argentina). La serie de intervalo nativo llega con horas de atraso y sin período claro: no se usa |
-| WeatherLink | Del día |
-| Ambient Weather | Del día, 24 h, intensidad, tormenta, semana, mes, año y fecha de la última lluvia |
-| AWEKAS, Weathercloud | Del día e intensidad |
-| CWOP | Última hora, últimas 24 h y desde medianoche |
-| Sensor.Community | No mide lluvia |
+**`servidor.py`**. Es el centro del backend. Tiene la lista `FUENTES`, cuyo orden define la prioridad de cada red. Un programador revisa cada 15 segundos qué fuentes están vencidas y descarga cada una en su propio hilo. Si una fuente falla, conserva sus últimos datos buenos y reintenta a los 3 minutos. La función `_combinar()` junta todo: descarta lecturas de más de 12 horas, quita valores atípicos, elimina duplicados y pasa la lluvia de una estación duplicada a la que se muestra. Sirve el resultado comprimido con gzip y con `ETag`, para que el navegador no vuelva a bajar datos que no cambiaron. Con `--generar` hace una sola pasada y escribe `estaciones.json`.
 
-Se revisaron y **no** se incluyen (por ahora): la red de Córdoba y la de la
-Bolsa de Cereales de Entre Ríos (publican las lecturas solo como imagen), la
-AIC y la red GEA de la Bolsa de Comercio de Rosario (solo datos diarios).
+**`fuentes/comun.py`**. Las utilidades que comparten todas las fuentes. Define `CAMPOS`, la lista de campos del formato común, y `estacion()`, que arma cada estación y falla si un campo está mal escrito. `limpiar()` anula valores fuera de rango físico (por ejemplo, temperaturas imposibles o presión 0) y completa la humedad o el punto de rocío cuando falta uno de los dos. `valores_atipicos()` compara cada estación con sus vecinas a menos de 100 km. También tiene funciones para descargar, convertir unidades, guardar en caché y filtrar las estaciones que quedan dentro de Argentina.
 
-## Requisitos
+**Un módulo por fuente en `fuentes/`**. Todos tienen la misma forma: un `ID`, un `NOMBRE`, opcionalmente `MINUTOS` (cada cuánto se actualiza) y una función `obtener()` que devuelve una lista de estaciones.
 
-Python 3.10 o superior. No usa librerías externas, así que no hace falta `pip install`.
+- `metar.py`: aeropuertos argentinos, desde la API pública de aviationweather.gov.
+- `smn.py`: archivo de tiempo presente del Servicio Meteorológico Nacional. No trae coordenadas, así que las cruza por nombre con el listado de estaciones del SMN.
+- `smn_coordenadas_manual.json`: coordenadas cargadas a mano para las estaciones del SMN que no coinciden por nombre.
+- `synop.py`: partes SYNOP de las estaciones del SMN, vía OGIMET. Sirven de respaldo y aportan la lluvia, que el archivo de tiempo presente no trae.
+- `mendoza.py`: red agrometeorológica de Contingencias Climáticas de Mendoza.
+- `sanluis.py`: Red de Estaciones Meteorológicas de San Luis.
+- `eeaoc.py`: red de la Estación Experimental Obispo Colombres, en Tucumán.
+- `bcp.py`: red de la Bolsa de Cereales y Productos de Bahía Blanca.
+- `hidraulica_er.py`: estaciones automáticas de la Dirección de Hidráulica de Entre Ríos.
+- `inta.py`: estaciones automáticas del INTA que transmiten en tiempo real.
+- `snih.py`: Sistema Nacional de Información Hídrica.
+- `ina.py`: base del sistema de alerta del Instituto Nacional del Agua.
+- `weatherlink.py`: estaciones Davis que sus dueños dejan públicas en WeatherLink.
+- `ambient.py`: mapa público de Ambient Weather.
+- `awekas.py`: red de estaciones particulares AWEKAS.
+- `cwop.py`: estaciones ciudadanas de la red CWOP, vía findU.com.
+- `weathercloud.py`: mapa público de Weathercloud.
+- `sensor_community.py`: sensores ciudadanos de temperatura y humedad de Sensor.Community.
 
-Si no lo tenés instalado y la compu no te da permisos de administrador, instalalo desde python.org eligiendo la opción para el usuario actual ("Install for me only"), o desde la Microsoft Store.
+**`static/index.html`**. Toda la interfaz en un solo archivo. Dibuja cada estación como un marcador con su valor y un color según la escala. La forma del marcador indica el tipo de fuente: las redes privadas llevan borde punteado porque sus datos no están verificados. Con poco zoom divide la pantalla en una grilla y muestra una estación por celda, la de mejor prioridad, para que el mapa siga siendo legible. Incluye una lista sincronizada con el mapa, búsqueda, "cerca mío", el modo lluvia, el detalle de cada estación con un enlace propio y, en el celular, un panel que se desliza desde abajo.
 
-## Cómo correrlo (PowerShell)
+**`.github/workflows/datos.yml`**. El bucle de datos. GitHub Actions no garantiza un cron exacto cada 5 minutos, así que cada corrida queda en un bucle de unas 5 h 30 min que genera los datos cada 5 minutos y, al terminar, lanza la corrida siguiente. Antes de empezar verifica que no haya otra corrida activa, para no tener dos bucles a la vez. Publica `estaciones.json` y la carpeta `cache/` en la rama `datos`, siempre con un único commit, así el repositorio no crece. Un cron cada 30 minutos sirve de respaldo por si la cadena se corta.
 
-```powershell
-cd ruta\a\estaciones-ar
-python servidor.py
-```
+**`.github/workflows/pages.yml`**. Publica `static/index.html` en GitHub Pages cada vez que cambia `main`. Antes de publicar, cambia la dirección de los datos en la página: de `/api/estaciones` (modo local) al archivo `estaciones.json` de la rama `datos`.
 
-Se abre el navegador en http://127.0.0.1:8000. Para cortar el servidor, Ctrl+C en la consola.
+### Decisiones de diseño
 
-Otras opciones:
+- **Un formato común con una interfaz mínima.** Cada fuente solo tiene que implementar `obtener()`. Sumar una red nueva es crear un archivo y agregarlo a `FUENTES`, sin tocar el resto del código.
+- **Duplicados a menos de 2 km, con prioridad.** La misma estación puede llegar por dos fuentes, como el SMN y sus partes SYNOP. Se muestra la de la fuente que aparece primero en `FUENTES`, y las oficiales van antes que las privadas. Para buscar vecinas rápido, las estaciones se agrupan en una grilla de unos 5 km.
+- **Un hilo por fuente.** Algunas fuentes tardan minutos porque consultan estación por estación. Con un hilo por fuente, las lentas no demoran a las rápidas y el mapa se va completando.
+- **Caché en disco.** El último resultado de cada fuente se guarda en `cache/`. Al reiniciar, el mapa aparece completo al instante y solo se piden las fuentes vencidas.
+- **Sin dependencias externas.** Usar solo la biblioteca estándar hace que el proyecto corra con cualquier Python 3.10 o superior, sin instalar nada.
+- **Cada período de lluvia en su propio campo.** Cada red informa la lluvia de un período distinto: del día, de la última hora, de 24 horas o del día pluviométrico que termina a las 9. En lugar de forzar todo a un solo número, cada período se guarda en su campo (`precip_hoy_mm`, `precip_24h_mm`, etc.) y el detalle los muestra por separado.
+- **Sin servidor propio.** GitHub Actions y GitHub Pages permiten publicar el mapa gratis. El costo es que GitHub pausa los workflows programados de un repositorio sin actividad durante 60 días.
 
-```powershell
-python servidor.py --puerto 8080
-python servidor.py --sin-navegador
-python servidor.py --red-local     # para abrirlo desde el celular en la misma red Wi-Fi
-```
+### Límites conocidos
 
-Con `--red-local` la consola muestra la dirección para el celular. En pantallas chicas el panel pasa a ser una hoja inferior: se arrastra o se toca la barrita de arriba para agrandarla o achicarla. Windows puede pedir permiso en el firewall la primera vez; usalo solo en redes de confianza.
+- Las redes privadas no están verificadas: una estación puede estar al sol o mal calibrada. El filtro de atípicos ataja lo grosero, no lo sutil.
+- Weathercloud no informa la hora de cada lectura, así que se usa la de la descarga.
+- Entre el ciclo de 5 minutos, la caché de GitHub y la recarga del navegador, un dato puede tardar entre 10 y 15 minutos en verse.
+- El sitio muestra solo el último dato de cada estación; no guarda historia.
 
-Cada estación muestra su fuente con un enlace a la página de esa estación en el sitio de origen (o al sitio de la red cuando no hay página por estación).
+### Cómo correrlo
 
-Si la red de la empresa usa proxy y las fuentes no responden, configuralo antes de arrancar:
-
-```powershell
-$env:HTTPS_PROXY = "http://servidor-proxy:puerto"
-python servidor.py
-```
-
-## Qué mirar la primera vez
-
-La consola muestra cuántas estaciones trajo cada fuente. Cada fuente se actualiza en segundo plano con su propio intervalo, así que el mapa aparece enseguida con las rápidas y se va completando. La primera vez tarda unos 4 minutos en juntar todo (SNIH, WeatherLink y CWOP consultan estación por estación).
-
-Los últimos datos de cada fuente y los listados pesados (índices de estaciones, que cambian poco) se guardan en la carpeta `cache/`. Al volver a arrancar, el mapa aparece completo al instante y solo se piden de nuevo las fuentes vencidas. Se puede borrar esa carpeta sin problema: se vuelve a armar sola.
-
-Con el zoom alejado el mapa dibuja una estación por zona (priorizando las oficiales); al acercarse se ven todas. Revisá dos cosas:
-
-1. **Que las fuentes respondan.** Si alguna falla, el mapa lo indica en el panel, la consola muestra el error y se reintenta a los pocos minutos conservando los últimos datos buenos.
-2. **Estaciones del SMN sin ubicar.** El archivo de tiempo presente no trae coordenadas, así que se cruzan por nombre con el listado de estaciones del SMN. Las que no coinciden aparecen en la consola como `[smn] sin ubicar: …`. Para cargarlas a mano, agregalas en `fuentes/smn_coordenadas_manual.json` con el nombre exacto, con coordenadas o con el nombre que tienen en el listado del SMN:
-
-```json
-{
-  "Nombre tal cual aparece en la consola": [-32.55, -60.85],
-  "Otro nombre": "NOMBRE EN EL LISTADO DEL SMN"
-}
-```
-
-Los valores imposibles (humedad 0 o 255, 50 °C, presión 0, etc., que algunas redes informan cuando falla un sensor) se descartan en `limpiar()` de `fuentes/comun.py`, y no se muestran observaciones de más de 12 horas.
-
-## Cómo agregar otra fuente
-
-1. Creá un archivo en `fuentes/` con `ID`, `NOMBRE`, opcionalmente `MINUTOS` (cada cuánto se actualiza; 10 por defecto) y una función `obtener()` que devuelva una lista de estaciones armadas con `estacion(...)` de `fuentes/comun.py`. Los campos posibles están listados en `CAMPOS`.
-2. Importalo en `servidor.py` y sumalo a la lista `FUENTES`. El orden de la lista define qué fuente gana cuando hay dos estaciones en el mismo lugar.
-
-Antes de publicar el mapa, revisá las condiciones de uso de cada red.
-
-## Publicado en GitHub Pages
-
-El mapa está publicado en **https://franconeirotti.github.io/Clima-publico/**, sin servidor propio:
-
-- `.github/workflows/datos.yml` queda corriendo en un bucle: cada 5 minutos ejecuta `python servidor.py --generar salida`, que hace una pasada respetando el intervalo de cada fuente, y sube `estaciones.json` junto con la carpeta `cache/` a la rama `datos` (un único commit que se reemplaza cada vez). Cada corrida dura ~5 h 30 min y antes de terminar lanza la siguiente; si una vuelta falla, sigue con la próxima. Un cron cada 30 minutos sirve de respaldo: si no hay otra corrida activa, reinicia la cadena. Para detenerla, desactivá el workflow desde la pestaña Actions.
-- La página lee los datos de `https://raw.githubusercontent.com/FrancoNeirotti/Clima-publico/datos/estaciones.json` (con hasta 5 minutos de caché del CDN).
-- `.github/workflows/pages.yml` despliega `static/index.html` solo cuando cambia `main`, apuntando la etiqueta `<meta name="url-datos">` a ese archivo.
-
-Si una fuente no responde desde los servidores de GitHub, se publican sus últimos datos buenos (hasta 12 horas) y el panel marca el error. GitHub pausa los workflows programados tras 60 días sin actividad en el repositorio; se reactivan desde la pestaña Actions.
-
-## Estructura
+Requisitos: Python 3.10 o superior.
 
 ```
-servidor.py                 servidor local, actualización en segundo plano, deduplicación y caché en disco
-cache/                      últimos datos e índices guardados (se crea sola; se puede borrar)
-fuentes/comun.py            formato común, conversiones y control de calidad
-fuentes/metar.py            aeropuertos vía aviationweather.gov
-fuentes/smn.py              SMN tiempo presente + listado de estaciones
-fuentes/smn_coordenadas_manual.json
-fuentes/synop.py            partes SYNOP del SMN vía OGIMET
-fuentes/mendoza.py          DACC Mendoza
-fuentes/sanluis.py          REM San Luis
-fuentes/eeaoc.py            EEAOC Tucumán
-fuentes/bcp.py              Bolsa de Cereales y Productos de Bahía Blanca
-fuentes/hidraulica_er.py    Dirección de Hidráulica de Entre Ríos
-fuentes/inta.py             INTA SIGA
-fuentes/snih.py             Sistema Nacional de Información Hídrica
-fuentes/ina.py              Instituto Nacional del Agua
-static/index.html           mapa (Leaflet + OpenStreetMap)
-.github/workflows/          datos cada 5 minutos (rama datos) y despliegue en GitHub Pages
+python servidor.py                  # abre http://127.0.0.1:8000
+python servidor.py --red-local      # para verlo desde el celular en la misma red
+python servidor.py --generar salida # una sola pasada: escribe salida/estaciones.json
 ```
+
+### Uso de herramientas de IA
+
+Siguiendo la política de CS50 para el proyecto final, cito las herramientas de IA que usé:
+
+- **GitHub Copilot.** Lo usé para planificar el proyecto y como asistente al escribir el código. Por eso 9 de los 11 commits del repositorio figuran como coescritos con Copilot (`Co-authored-by: Copilot`). También generé con Copilot una guía de estudio del proyecto, que usé para repasar cómo funciona cada parte. Las decisiones sobre qué fuentes incluir, cómo combinarlas y cómo mostrar los datos fueron mías, y revisé y probé el código antes de publicarlo.
+- **Claude.** Me ayudó a redactar el borrador de este README a partir del código y de esa guía, y a armar las diapositivas y el guion del video de presentación. Revisé y ajusté esos textos.
