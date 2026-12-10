@@ -86,5 +86,5 @@ python servidor.py --generar salida # una sola pasada: escribe salida/estaciones
 
 Siguiendo la política de CS50 para el proyecto final, cito las herramientas de IA que usé:
 
-- **GitHub Copilot.** Lo usé para planificar el proyecto y como asistente al escribir el código. Por eso 9 de los 11 commits del repositorio figuran como coescritos con Copilot (`Co-authored-by: Copilot`). También generé con Copilot una guía de estudio del proyecto, que usé para repasar cómo funciona cada parte. Las decisiones sobre qué fuentes incluir, cómo combinarlas y cómo mostrar los datos fueron mías, y revisé y probé el código antes de publicarlo.
-- **Claude.** Me ayudó a redactar el borrador de este README a partir del código y de esa guía, y a armar las diapositivas y el guion del video de presentación. Revisé y ajusté esos textos.
+- **GitHub Copilot.** Lo usé para planificar el proyecto y como asistente al escribir el código. Por eso 9 de los 11 commits del repositorio figuran como coescritos con Copilot (`Co-authored-by: Copilot`). Las decisiones sobre qué fuentes incluir, cómo combinarlas y cómo mostrar los datos fueron mías, y revisé y probé el código antes de publicarlo.
+
