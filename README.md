@@ -1,6 +1,6 @@
 # Clima público: estaciones meteorológicas de Argentina
 
-#### Video Demo: https://www.youtube.com/watch?v=ytmy6KUjyJ0
+
 
 #### Description:
 
